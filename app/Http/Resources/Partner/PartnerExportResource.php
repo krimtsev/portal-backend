@@ -19,6 +19,7 @@ final class PartnerExportResource extends JsonResource
             'ogrnip'          => $this->ogrnip,
             'contract_number' => $this->contract_number,
             'address'         => $this->address,
+            'tariff'          => $this->tariff,
             'email'           => $this->email,
             'yclients_id'     => $this->yclients_id,
             'mango_telnum'    => $this->mango_telnum,

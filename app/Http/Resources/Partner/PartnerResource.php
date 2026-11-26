@@ -13,6 +13,7 @@ final class PartnerResource extends JsonResource
         return [
             'name'            => $this->name,
             'address'         => $this->address,
+            'tariff'          => $this->tariff,
             'inn'             => $this->inn,
             'ogrnip'          => $this->ogrnip,
             'organization'    => $this->organization,

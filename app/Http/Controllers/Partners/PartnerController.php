@@ -55,6 +55,7 @@ final class PartnerController extends Controller
             'yclients_id',
             'mango_telnum',
             'contract_number',
+            'tariff',
             'start_at',
             'disabled'
         );
@@ -74,7 +75,10 @@ final class PartnerController extends Controller
                 'telnums.number',
             ],
             ['name'],
-            ['disabled'],
+            [
+                'disabled',
+                'tariff',
+            ],
         );
 
         $result['list'] = PartnerListResource::collection($result['list']);
@@ -116,6 +120,7 @@ final class PartnerController extends Controller
                 'ogrnip',
                 'contract_number',
                 'address',
+                'tariff',
                 'email',
                 'yclients_id',
                 'mango_telnum',

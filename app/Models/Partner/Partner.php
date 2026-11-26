@@ -3,6 +3,7 @@
 namespace App\Models\Partner;
 
 use App\Enums\NotificationChannel;
+use App\Enums\Partner\PartnerTariff;
 use App\Models\BankDetail\BankDetail;
 use App\Models\User\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,7 @@ final class Partner extends Model
         'yclients_id'     => 'string',
         'mango_telnum'    => 'string',
         'address'         => 'string',
+        'tariff'          => PartnerTariff::class,
         'pay_end'         => 'datetime:Y-m-d H:i:s',
         'start_at'        => 'date:Y-m-d',
         'opened_at'       => 'date:Y-m-d',
@@ -42,6 +44,7 @@ final class Partner extends Model
         'contract_number',
         'email',
         'address',
+        'tariff',
         'start_at',
         'opened_at',
         'yclients_id',

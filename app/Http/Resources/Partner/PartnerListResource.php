@@ -14,6 +14,7 @@ final class PartnerListResource extends JsonResource
             'id'              => $this->id,
             'name'            => (string) $this->name,
             'address'         => (string) $this->address,
+            'tariff'          => $this->tariff,
             'inn'             => (string) $this->inn,
             'ogrnip'          => (string) $this->ogrnip,
             'organization'    => (string) $this->organization,

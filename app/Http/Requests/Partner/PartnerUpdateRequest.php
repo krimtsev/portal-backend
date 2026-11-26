@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Partner;
 
+use App\Enums\Partner\PartnerTariff;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Enum;
 
 final class PartnerUpdateRequest extends FormRequest
 {
@@ -60,6 +62,10 @@ final class PartnerUpdateRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:255',
+            ],
+            'tariff' => [
+                'nullable',
+                new Enum(PartnerTariff::class),
             ],
             'start_at' => [
                 'nullable',
