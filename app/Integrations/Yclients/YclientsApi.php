@@ -5,6 +5,7 @@ namespace App\Integrations\Yclients;
 use App\Integrations\Yclients\Resources\Analytics\AnalyticsResource;
 use App\Integrations\Yclients\Resources\Comments\CommentsResource;
 use App\Integrations\Yclients\Resources\Records\RecordsResource;
+use App\Integrations\Yclients\Resources\Salary\SalaryResource;
 use App\Integrations\Yclients\Resources\Staff\StaffResource;
 use App\Integrations\Yclients\Resources\StaffSchedule\StaffScheduleResource;
 use App\Integrations\Yclients\Resources\StorageTransactions\StorageTransactionsResource;
@@ -52,6 +53,11 @@ class YclientsApi
     public function staffSchedule(): StaffScheduleResource
     {
         return $this->resolveResource(StaffScheduleResource::class);
+    }
+
+    public function salary(): SalaryResource
+    {
+        return $this->resolveResource(SalaryResource::class);
     }
 
     /**

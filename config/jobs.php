@@ -23,6 +23,7 @@ return [
         'staff_work_days'      => (bool) env('JOB_YCLIENTS_STAFF_WORK_DAYS', false),
         'storage_transactions' => (bool) env('JOB_YCLIENTS_STORAGE_TRANSACTIONS', false),
         'transactions'         => (bool) env('JOB_YCLIENTS_TRANSACTIONS', false),
+        'salary_schemes'       => (bool) env('JOB_YCLIENTS_SALARY_SCHEMES', false),
 
         /** Deprecated */
         'company_daily_stat' => (bool) env('JOB_YCLIENTS_COMPANY_DAILY_STAT', false),
