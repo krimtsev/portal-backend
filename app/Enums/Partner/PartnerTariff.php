@@ -9,6 +9,7 @@ enum PartnerTariff: string
     case Standard = 'standard';
     case Basic = 'basic';
     case Regions = 'regions';
+    case Prime = 'prime';
 
     public static function default(): self
     {
