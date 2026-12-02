@@ -54,11 +54,11 @@ final class SalarySchemeFormatter
         );
 
         if ($serviceRulesChanged) {
-            $lines[] = '⚙️ ' . __('reports.salary_scheme.fields.service_rules_changed');
+            $lines[] = '📦 ' . __('reports.salary_scheme.fields.service_rules_changed');
         }
 
         if ($goodsRulesChanged) {
-            $lines[] = '⚙️ ' . __('reports.salary_scheme.fields.goods_rules_changed');
+            $lines[] = '📦 ' . __('reports.salary_scheme.fields.goods_rules_changed');
         }
 
         return $this->build(

@@ -72,9 +72,6 @@ return [
         'no_active_schemes' => 'В филиале :branch не было найдено ни одного правила расчёта.',
         'link' => '<a href=":url">Открыть в YClients</a>',
 
-        'service_rules_changed' => 'Изменены детали расчёта услуг',
-        'goods_rules_changed'   => 'Изменены детали расчёта товаров',
-
         'yes' => 'Да',
         'no' => 'Нет',
 
@@ -85,6 +82,8 @@ return [
             'service_value' => 'Процент от услуги',
             'goods_value' => 'Товары',
             'is_use_discount' => 'Учитывать скидки',
+            'service_rules_changed' => 'Изменены детали расчёта услуг',
+            'goods_rules_changed'   => 'Изменены детали расчёта товаров',
         ],
 
         'period' => [
