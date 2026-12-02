@@ -49,7 +49,7 @@ final readonly class SyncYcSalarySchemeService
             ->where('salary_id', $dto->id)
             ->first();
 
-        DB::transaction(function () use ($companyId, $dto): void {
+        $rulesChanges = DB::transaction(function () use ($companyId, $dto): array {
             $scheme = YcSalaryScheme::updateOrCreate(
                 [
                     'company_id' => $companyId,
@@ -74,8 +74,20 @@ final readonly class SyncYcSalarySchemeService
                 ]
             );
 
-            $this->syncServiceRules($scheme, $dto->service_rules?->item_settings ?? []);
-            $this->syncGoodsRules($scheme, $dto->goods_rules?->item_settings ?? []);
+            $serviceResult = $this->syncServiceRules(
+                $scheme,
+                    $dto->service_rules?->item_settings ?? []
+            );
+
+            $goodsResult = $this->syncGoodsRules(
+                $scheme,
+                    $dto->goods_rules?->item_settings ?? []
+            );
+
+            return [
+                'service_changed' => $this->hasRuleChanges($serviceResult),
+                'goods_changed'   => $this->hasRuleChanges($goodsResult),
+            ];
         });
 
         if (!$this->shouldNotify()) {
@@ -92,10 +104,10 @@ final readonly class SyncYcSalarySchemeService
                 $companyId,
                 $dto->id,
                 $this->formatter->formatSchemeAdded(
-                    $branchName,
-                    (string) $dto->title,
-                    $items,
-                    $companyId,
+                    branchName: $branchName,
+                    schemeTitle: (string) $dto->title,
+                    items: $items,
+                    companyId: $companyId,
                 ),
             );
 
@@ -111,7 +123,15 @@ final readonly class SyncYcSalarySchemeService
             $this->extractFieldsFromDto($dto),
         );
 
-        if ($oldTitle === $newTitle && $changed === []) {
+        $serviceRulesChanged = $rulesChanges['service_changed'];
+        $goodsRulesChanged   = $rulesChanges['goods_changed'];
+
+        if (
+            $oldTitle === $newTitle &&
+            $changed === [] &&
+            !$serviceRulesChanged &&
+            !$goodsRulesChanged
+        ) {
             return;
         }
 
@@ -119,13 +139,23 @@ final readonly class SyncYcSalarySchemeService
             $companyId,
             $dto->id,
             $this->formatter->formatSchemeUpdated(
-                $branchName,
-                $oldTitle,
-                $newTitle,
-                $changed,
-                $companyId,
+                branchName: $branchName,
+                oldTitle: $oldTitle,
+                newTitle: $newTitle,
+                items: $changed,
+                companyId: $companyId,
+                serviceRulesChanged: $serviceRulesChanged,
+                goodsRulesChanged: $goodsRulesChanged,
             ),
         );
+    }
+
+    /**
+     * @param  array{upserted: int, deleted: int, skipped: int}  $result
+     */
+    private function hasRuleChanges(array $result): bool
+    {
+        return $result['upserted'] > 0 || $result['deleted'] > 0;
     }
 
     /**
@@ -187,10 +217,10 @@ final readonly class SyncYcSalarySchemeService
                     $companyId,
                     $snapshotSalaryId,
                     $this->formatter->formatSchemeDeleted(
-                        $branchName,
-                        $snapshotTitle,
-                        $snapshotItems,
-                        $companyId,
+                        branchName: $branchName,
+                        schemeTitle: $snapshotTitle,
+                        items: $snapshotItems,
+                        companyId: $companyId,
                     ),
                 );
             }
@@ -470,9 +500,9 @@ final readonly class SyncYcSalarySchemeService
     /**
      * @param  RuleItemSettingDTO[]  $itemSettings
      */
-    private function syncServiceRules(YcSalaryScheme $scheme, array $itemSettings): void
+    private function syncServiceRules(YcSalaryScheme $scheme, array $itemSettings): array
     {
-        $this->syncRuleItems(
+        return $this->syncRuleItems(
             relation: $scheme->serviceRules(),
             model: YcSalarySchemeService::class,
             salaryId: $scheme->salary_id,
@@ -484,9 +514,9 @@ final readonly class SyncYcSalarySchemeService
     /**
      * @param  RuleItemSettingDTO[]  $itemSettings
      */
-    private function syncGoodsRules(YcSalaryScheme $scheme, array $itemSettings): void
+    private function syncGoodsRules(YcSalaryScheme $scheme, array $itemSettings): array
     {
-        $this->syncRuleItems(
+        return $this->syncRuleItems(
             relation: $scheme->goodsRules(),
             model: YcSalarySchemeGoods::class,
             salaryId: $scheme->salary_id,

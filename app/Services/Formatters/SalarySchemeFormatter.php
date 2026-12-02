@@ -38,8 +38,9 @@ final class SalarySchemeFormatter
         string $newTitle,
         array $items,
         int $companyId,
-    ): string
-    {
+        bool $serviceRulesChanged = false,
+        bool $goodsRulesChanged = false,
+    ): string {
         $schemeTitleLine = $oldTitle !== $newTitle
             ? __('reports.salary_scheme.title_changed', [
                 'old' => $oldTitle,
@@ -47,16 +48,26 @@ final class SalarySchemeFormatter
             ])
             : __('reports.salary_scheme.title', ['title' => "<b>{$newTitle}</b>"]);
 
+        $lines = array_map(
+            fn (array $item) => "{$item['label']}: {$item['old']} ➔ <b>{$item['new']}</b>",
+            $items,
+        );
+
+        if ($serviceRulesChanged) {
+            $lines[] = '⚙️ ' . __('reports.salary_scheme.fields.service_rules_changed');
+        }
+
+        if ($goodsRulesChanged) {
+            $lines[] = '⚙️ ' . __('reports.salary_scheme.fields.goods_rules_changed');
+        }
+
         return $this->build(
             icon: '🟡',
             header: __('reports.salary_scheme.updated_header'),
             branchName: $branchName,
             schemeTitleLine: $schemeTitleLine,
-            lines: array_map(
-                fn (array $item) => "{$item['label']}: {$item['old']} ➔ <b>{$item['new']}</b>",
-                $items,
-            ),
-            companyId: $companyId
+            lines: $lines,
+            companyId: $companyId,
         );
     }
 
