@@ -43,15 +43,13 @@ final readonly class SyncYcSalarySchemeService
         /** @var SalarySchemeResponse $dto */
         $dto = SalarySchemeResponse::from($schemeData);
 
-        $shouldNotify = $this->shouldNotify();
-
         /** @var YcSalaryScheme|null $existingScheme */
         $existingScheme = YcSalaryScheme::query()
             ->where('company_id', $companyId)
             ->where('salary_id', $dto->id)
             ->first();
 
-        $changes = DB::transaction(function () use ($companyId, $dto, $existingScheme): array {
+        DB::transaction(function () use ($companyId, $dto): void {
             $scheme = YcSalaryScheme::updateOrCreate(
                 [
                     'company_id' => $companyId,
@@ -78,351 +76,302 @@ final readonly class SyncYcSalarySchemeService
 
             $this->syncServiceRules($scheme, $dto->service_rules?->item_settings ?? []);
             $this->syncGoodsRules($scheme, $dto->goods_rules?->item_settings ?? []);
-
-            return $existingScheme === null
-                ? $this->detectNewSchemeFields($dto)
-                : $this->detectSchemeChanges($existingScheme, $dto);
         });
 
-        if (!$shouldNotify) {
+        if (!$this->shouldNotify()) {
             return;
         }
 
-        $hasBodyChanges = !empty($changes['added']) || !empty($changes['updated']) || !empty($changes['deleted']);
+        $branchName = $this->resolveBranchName($companyId);
 
-        $titleChanged = $existingScheme !== null && (string) $existingScheme->title !== (string) $dto->title;
+        // Добавлена новая схема
+        if ($existingScheme === null) {
+            $items = $this->buildAllItemsFromDto($dto);
 
-        if (!$hasBodyChanges && !$titleChanged) {
+            SendSalarySchemeNotificationJob::dispatch(
+                $companyId,
+                $dto->id,
+                $this->formatter->formatSchemeAdded($branchName, (string) $dto->title, $items),
+            );
+
             return;
         }
 
-        $this->dispatchNotifications(
+        // Изменения в схеме
+        $oldTitle = (string) $existingScheme->title;
+        $newTitle = (string) $dto->title;
+
+        $changed = $this->diffFields(
+            $this->extractFieldsFromModel($existingScheme),
+            $this->extractFieldsFromDto($dto),
+        );
+
+        if ($oldTitle === $newTitle && $changed === []) {
+            return;
+        }
+
+        SendSalarySchemeNotificationJob::dispatch(
             $companyId,
-            $dto,
-            $existingScheme,
-            $changes
+            $dto->id,
+            $this->formatter->formatSchemeUpdated($branchName, $oldTitle, $newTitle, $changed),
         );
     }
+
+    /**
+     * Удаляет схемы компании, которых больше нет в актуальном списке из YClients,
+     * и по каждой отправляет уведомление «Удалено правило расчёта».
+     *
+     * ⚠️ Если $activeSalaryIds пуст — ничего не удаляем: пустой ответ API
+     * может быть временным сбоем, а каскадное удаление необратимо.
+     *
+     * @param  int[]  $activeSalaryIds
+     *
+     * @throws Throwable
+     */
+    public function deleteMissingSchemes(int $companyId, array $activeSalaryIds): void
+    {
+        $normalizedIds = array_values(array_unique(array_map(
+            static fn (mixed $id): int => (int) $id,
+            $activeSalaryIds,
+        )));
+
+        if ($normalizedIds === []) {
+            Log::channel('yclients')->warning(
+                'delete_missing_schemes: пустой список активных схем — удаление пропущено',
+                ['company_id' => $companyId],
+            );
+
+            return;
+        }
+
+        $schemesToDelete = YcSalaryScheme::query()
+            ->where('company_id', $companyId)
+            ->whereNotIn('salary_id', $normalizedIds)
+            ->get();
+
+        if ($schemesToDelete->isEmpty()) {
+            return;
+        }
+
+        $shouldNotify = $this->shouldNotify();
+        $branchName = $shouldNotify ? $this->resolveBranchName($companyId) : null;
+
+        foreach ($schemesToDelete as $scheme) {
+            $snapshotTitle = (string) $scheme->title;
+            $snapshotSalaryId = (int) $scheme->salary_id;
+            $snapshotItems = $shouldNotify
+                ? $this->buildAllItemsFromModel($scheme)
+                : [];
+
+            $scheme->delete();
+
+            if ($shouldNotify) {
+                SendSalarySchemeNotificationJob::dispatch(
+                    $companyId,
+                    $snapshotSalaryId,
+                    $this->formatter->formatSchemeDeleted($branchName, $snapshotTitle, $snapshotItems),
+                );
+            }
+        }
+    }
+
+    // ========================================================================
+    //  Notifications
+    // ========================================================================
 
     private function shouldNotify(): bool
     {
-        return config('jobs.salary_scheme_notifications') &&
-            config('telegram.channels.salary_scheme_updates.chat_id');
+        return (bool) config('jobs.salary_scheme_notifications')
+            && (bool) config('telegram.channels.salary_scheme_updates.chat_id');
     }
 
-    /**
-     * @param  array{added: array, updated: array, deleted: array}  $changes
-     */
-    private function dispatchNotifications(
-        int $companyId,
-        SalarySchemeResponse $dto,
-        ?YcSalaryScheme $existingScheme,
-        array $changes,
-    ): void {
-        $partner = Partner::query()->where('yclients_id', $companyId)->first();
-        $branchName = $partner?->name ?? "Филиал #{$companyId}";
-
-        $newTitle = $dto->title;
-        $oldTitle = $existingScheme !== null
-            ? (string) $existingScheme->title
-            : $newTitle;
-
-        if (!empty($changes['added'])) {
-            SendSalarySchemeNotificationJob::dispatch(
-                $companyId,
-                $dto->id,
-                $this->formatter->formatSchemeAdded(
-                    $branchName,
-                    $newTitle,
-                    $changes['added']
-                ),
-            );
-        }
-
-        if (
-            !empty($changes['updated']) ||
-            ($existingScheme !== null && $oldTitle !== $newTitle)
-        ) {
-            SendSalarySchemeNotificationJob::dispatch(
-                $companyId,
-                $dto->id,
-                $this->formatter->formatSchemeUpdated(
-                    $branchName,
-                    $oldTitle,
-                    $newTitle,
-                    $changes['updated'],
-                ),
-            );
-        }
-
-        if (!empty($changes['deleted'])) {
-            SendSalarySchemeNotificationJob::dispatch(
-                $companyId,
-                $dto->id,
-                $this->formatter->formatSchemeDeleted(
-                    $branchName,
-                    $newTitle,
-                    $changes['deleted']
-                ),
-            );
-        }
-    }
-
-    /**
-     * Схема создана.
-     *
-     * @return array{added: array, updated: array, deleted: array}
-     */
-    private function detectNewSchemeFields(SalarySchemeResponse $dto): array
+    private function resolveBranchName(int $companyId): string
     {
-        $added = [];
+        $partner = Partner::query()->where('yclients_id', $companyId)->first();
 
-        // Фиксированный оклад
-        $fix_for_period = (float) ($dto->period_rules->fix_for_period ?? 0);
-        if ($fix_for_period !== 0.0) {
-            $added[] = [
-                'label' => __('reports.salary_scheme.fields.fix_for_period'),
-                'value' => $this->formatFixForPeriod(
-                    $fix_for_period,
-                    (string) ($dto->period_rules->period_name ?? 'hour')
-                ),
-                'format' => 'raw',
-            ];
-        }
+        return $partner?->name ?? "Филиал #{$companyId}";
+    }
 
-        // Гарантированный минимум
-        $min_salary_fix = (float) ($dto->guarantee_minimum_rules->min_salary_fix ?? 0);
-        if ($min_salary_fix !== 0.0) {
-            $added[] = [
-                'label' => __('reports.salary_scheme.fields.min_salary_fix'),
-                'value' => $this->formatMinSalaryFix(
-                    $min_salary_fix,
-                    (int) ($dto->guarantee_minimum_rules->min_salary_period_type ?? 0)
-                ),
-                'format' => 'raw',
-            ];
-        }
+    // ========================================================================
+    //  Field extraction
+    // ========================================================================
 
-        // Процент от оборота или прибыли
-        $retro_bonus_rules = (float) ($dto->retro_bonus_rules->percent ?? 0);
-        if ($retro_bonus_rules !== 0.0) {
-            $added[] = [
-                'label' => __('reports.salary_scheme.fields.retro_bonus_percent'),
-                'value' => $this->formatRetroBonus(
-                    $retro_bonus_rules,
-                    (int) ($dto->retro_bonus_rules->targets_type ?? 0)
-                ),
-                'format' => 'raw',
-            ];
-        }
-
-        // Услуги
-        $service_rules = (float) ($dto->service_rules->value ?? 0);
-        if ($service_rules !== 0.0) {
-            $added[] = [
-                'label' => __('reports.salary_scheme.fields.service_value'),
-                'value' => $this->formatServiceValue(
-                    $service_rules,
-                    (int) ($dto->service_rules->type ?? 0)
-                ),
-                'format' => 'raw',
-            ];
-        }
-
-        // Товары
-        $goods_rules = (float) ($dto->goods_rules->value ?? 0);
-        if ($goods_rules !== 0.0) {
-            $added[] = [
-                'label' => __('reports.salary_scheme.fields.goods_value'),
-                'value' => $this->formatGoodsValue(
-                    $goods_rules,
-                    (int) ($dto->goods_rules->type ?? 0)
-                ),
-                'format' => 'raw',
-            ];
-        }
-
-        // Учитывать скидку
-        // $is_use_discount = (bool) $dto->is_use_discount;
-        // if ($is_use_discount) {
-        //    $added[] = [
-        //        'label'  => __('reports.salary_scheme.fields.is_use_discount'),
-        //        'value'  => true,
-        //        'format' => 'bool',
-        //    ];
-        // }
-
-        if ($added === []) {
-            return [];
-        }
+    /**
+     * @return array<string, array{label: string, value: string, is_set: bool}>
+     */
+    private function extractFieldsFromDto(SalarySchemeResponse $dto): array
+    {
+        $fix = (float) ($dto->period_rules->fix_for_period ?? 0);
+        $minFix = (float) ($dto->guarantee_minimum_rules->min_salary_fix ?? 0);
+        $retro = (float) ($dto->retro_bonus_rules->percent ?? 0);
+        $service = (float) ($dto->service_rules->value ?? 0);
+        $goods = (float) ($dto->goods_rules->value ?? 0);
+        $discount = (bool) ($dto->is_use_discount ?? false);
 
         return [
-            'added'   => $added,
-            'updated' => [],
-            'deleted' => [],
+            'fix_for_period' => [
+                'label'  => __('reports.salary_scheme.fields.fix_for_period'),
+                'value'  => $this->formatFixForPeriod($fix, (string) ($dto->period_rules->period_name ?? 'hour')),
+                'is_set' => $fix != 0.0,
+            ],
+            'min_salary_fix' => [
+                'label'  => __('reports.salary_scheme.fields.min_salary_fix'),
+                'value'  => $this->formatMinSalaryFix($minFix, (int) ($dto->guarantee_minimum_rules->min_salary_period_type ?? 0)),
+                'is_set' => $minFix != 0.0,
+            ],
+            'retro_bonus_percent' => [
+                'label'  => __('reports.salary_scheme.fields.retro_bonus_percent'),
+                'value'  => $this->formatRetroBonus($retro, (int) ($dto->retro_bonus_rules->targets_type ?? 0)),
+                'is_set' => $retro != 0.0,
+            ],
+            'service_value' => [
+                'label'  => __('reports.salary_scheme.fields.service_value'),
+                'value'  => $this->formatServiceValue($service, (int) ($dto->service_rules->type ?? 0)),
+                'is_set' => $service != 0.0,
+            ],
+            'goods_value' => [
+                'label'  => __('reports.salary_scheme.fields.goods_value'),
+                'value'  => $this->formatGoodsValue($goods, (int) ($dto->goods_rules->type ?? 0)),
+                'is_set' => $goods != 0.0,
+            ],
+            'is_use_discount' => [
+                'label'  => __('reports.salary_scheme.fields.is_use_discount'),
+                'value'  => $discount
+                    ? __('reports.salary_scheme.yes')
+                    : __('reports.salary_scheme.no'),
+                'is_set' => $discount,
+            ],
         ];
     }
 
     /**
-     * Схема изменена.
-     *
-     * @return array{added: array, updated: array, deleted: array}
+     * @return array<string, array{label: string, value: string, is_set: bool}>
      */
-    private function detectSchemeChanges(YcSalaryScheme $existing, SalarySchemeResponse $dto): array
+    private function extractFieldsFromModel(YcSalaryScheme $scheme): array
     {
-        $changes = [
-            'added'   => [],
-            'updated' => [],
-            'deleted' => [],
+        $fix = (float) $scheme->fix_for_period;
+        $minFix = (float) $scheme->min_salary_fix;
+        $retro = (float) $scheme->retro_bonus_percent;
+        $service = (float) $scheme->service_value;
+        $goods = (float) $scheme->goods_value;
+        $discount = (bool) $scheme->is_use_discount;
+
+        return [
+            'fix_for_period' => [
+                'label'  => __('reports.salary_scheme.fields.fix_for_period'),
+                'value'  => $this->formatFixForPeriod($fix, (string) $scheme->period_name),
+                'is_set' => $fix != 0.0,
+            ],
+            'min_salary_fix' => [
+                'label'  => __('reports.salary_scheme.fields.min_salary_fix'),
+                'value'  => $this->formatMinSalaryFix($minFix, (int) $scheme->min_salary_period_type),
+                'is_set' => $minFix != 0.0,
+            ],
+            'retro_bonus_percent' => [
+                'label'  => __('reports.salary_scheme.fields.retro_bonus_percent'),
+                'value'  => $this->formatRetroBonus($retro, (int) $scheme->retro_bonus_targets_type),
+                'is_set' => $retro != 0.0,
+            ],
+            'service_value' => [
+                'label'  => __('reports.salary_scheme.fields.service_value'),
+                'value'  => $this->formatServiceValue($service, (int) $scheme->service_type),
+                'is_set' => $service != 0.0,
+            ],
+            'goods_value' => [
+                'label'  => __('reports.salary_scheme.fields.goods_value'),
+                'value'  => $this->formatGoodsValue($goods, (int) $scheme->goods_type),
+                'is_set' => $goods != 0.0,
+            ],
+            'is_use_discount' => [
+                'label'  => __('reports.salary_scheme.fields.is_use_discount'),
+                'value'  => $discount
+                    ? __('reports.salary_scheme.yes')
+                    : __('reports.salary_scheme.no'),
+                'is_set' => $discount,
+            ],
         ];
-
-        // Фиксированный оклад
-        $this->trackFormatted(
-            $changes,
-            (float) $existing->fix_for_period,
-            (float) ($dto->period_rules->fix_for_period ?? 0),
-            $this->formatFixForPeriod(
-                (float) $existing->fix_for_period,
-                (string) $existing->period_name
-            ),
-            $this->formatFixForPeriod(
-                (float) ($dto->period_rules->fix_for_period ?? 0),
-                (string) ($dto->period_rules->period_name ?? 'hour'),
-            ),
-            __('reports.salary_scheme.fields.fix_for_period'),
-        );
-
-        // Гарантированный минимум
-        $this->trackFormatted(
-            $changes,
-            (float) $existing->min_salary_fix,
-            (float) ($dto->guarantee_minimum_rules->min_salary_fix ?? 0),
-            $this->formatMinSalaryFix(
-                (float) $existing->min_salary_fix,
-                (int) $existing->min_salary_period_type
-            ),
-            $this->formatMinSalaryFix(
-                (float) ($dto->guarantee_minimum_rules->min_salary_fix ?? 0),
-                (int) ($dto->guarantee_minimum_rules->min_salary_period_type ?? 0),
-            ),
-            __('reports.salary_scheme.fields.min_salary_fix'),
-        );
-
-        // Процент от оборота или прибыли
-        $this->trackFormatted(
-            $changes,
-            (float) $existing->retro_bonus_percent,
-            (float) ($dto->retro_bonus_rules->percent ?? 0),
-            $this->formatRetroBonus(
-                (float) $existing->retro_bonus_percent,
-                (int) $existing->retro_bonus_targets_type
-            ),
-            $this->formatRetroBonus(
-                (float) ($dto->retro_bonus_rules->percent ?? 0),
-                (int) ($dto->retro_bonus_rules->targets_type ?? 0),
-            ),
-            __('reports.salary_scheme.fields.retro_bonus_percent'),
-        );
-
-        // Услуги
-        $this->trackFormatted(
-            $changes,
-            (float) $existing->service_value,
-            (float) ($dto->service_rules->value ?? 0),
-            $this->formatServiceValue(
-                (float) $existing->service_value,
-                (int) $existing->service_type
-            ),
-            $this->formatServiceValue(
-                (float) ($dto->service_rules->value ?? 0),
-                (int) ($dto->service_rules->type ?? 0),
-            ),
-            __('reports.salary_scheme.fields.service_value'),
-        );
-
-        // Товары
-        $this->trackFormatted(
-            $changes,
-            (float) $existing->goods_value,
-            (float) ($dto->goods_rules->value ?? 0),
-            $this->formatGoodsValue(
-                (float) $existing->goods_value,
-                (int) $existing->goods_type
-            ),
-            $this->formatGoodsValue(
-                (float) ($dto->goods_rules->value ?? 0),
-                (int) ($dto->goods_rules->type ?? 0),
-            ),
-            __('reports.salary_scheme.fields.goods_value'),
-        );
-
-        // Учитывать скидку
-        // if ((bool) $existing->is_use_discount !== (bool) ($dto->is_use_discount ?? false)) {
-        //    $changes['updated'][] = [
-        //        'label'  => __('reports.salary_scheme.fields.is_use_discount'),
-        //        'old'    => (bool) $existing->is_use_discount,
-        //        'new'    => (bool) ($dto->is_use_discount ?? false),
-        //        'format' => 'bool',
-        //   ];
-        // }
-
-        return $changes;
     }
 
     /**
-     * Сравниваем и по «сырому» значению (для zero-detect), и по отформатированной строке
-     * (чтобы ловить смену типа: 38% -> 38 ₽ и т.п.).
+     * Все НЕПУСТЫЕ поля новой схемы — для «Добавлено».
      *
-     * @param  array{added: array, updated: array, deleted: array}  $changes
+     * @return array<int, array{label: string, value: string, format: string}>
      */
-    private function trackFormatted(
-        array &$changes,
-        float $oldRaw,
-        float $newRaw,
-        string $oldFormatted,
-        string $newFormatted,
-        string $label,
-    ): void {
-        // Оба нуля — показывать нечего
-        if ($oldRaw === 0.0 && $newRaw === 0.0) {
-            return;
-        }
-
-        // Отображение идентично — ничего не изменилось
-        if ($oldFormatted === $newFormatted) {
-            return;
-        }
-
-        // Добавление: 0 -> N
-        if ($oldRaw === 0.0 && $newRaw !== 0.0) {
-            $changes['added'][] = [
-                'label'  => $label,
-                'value'  => $newFormatted,
-                'format' => 'raw',
-            ];
-
-            return;
-        }
-
-        // Удаление: N -> 0
-        if ($oldRaw !== 0.0 && $newRaw === 0.0) {
-            $changes['deleted'][] = [
-                'label'  => $label,
-                'value'  => $oldFormatted,
-                'format' => 'raw',
-            ];
-
-            return;
-        }
-
-        // Изменение: N -> M (в т.ч. смена типа при том же числе)
-        $changes['updated'][] = [
-            'label'  => $label,
-            'old'    => $oldFormatted,
-            'new'    => $newFormatted,
-            'format' => 'raw',
-        ];
+    private function buildAllItemsFromDto(SalarySchemeResponse $dto): array
+    {
+        return $this->filterSetFields($this->extractFieldsFromDto($dto));
     }
+
+    /**
+     * Все НЕПУСТЫЕ поля удаляемой схемы — для «Удалено».
+     *
+     * @return array<int, array{label: string, value: string, format: string}>
+     */
+    private function buildAllItemsFromModel(YcSalaryScheme $scheme): array
+    {
+        return $this->filterSetFields($this->extractFieldsFromModel($scheme));
+    }
+
+    /**
+     * @param  array<string, array{label: string, value: string, is_set: bool}>  $fields
+     * @return array<int, array{label: string, value: string, format: string}>
+     */
+    private function filterSetFields(array $fields): array
+    {
+        $items = [];
+
+        foreach ($fields as $field) {
+            if (!$field['is_set']) {
+                continue;
+            }
+
+            $items[] = [
+                'label'  => $field['label'],
+                'value'  => $field['value'],
+                'format' => 'raw',
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Только изменившиеся поля — для «Изменено».
+     * Сравнение по отформатированной строке (ловит в т.ч. смену типа 38% ↔ 38 ₽).
+     *
+     * @param  array<string, array{label: string, value: string, is_set: bool}>  $oldFields
+     * @param  array<string, array{label: string, value: string, is_set: bool}>  $newFields
+     * @return array<int, array{label: string, old: string, new: string, format: string}>
+     */
+    private function diffFields(array $oldFields, array $newFields): array
+    {
+        $changed = [];
+
+        foreach ($newFields as $key => $newField) {
+            $oldField = $oldFields[$key] ?? null;
+
+            if ($oldField === null) {
+                continue;
+            }
+
+            if ($oldField['value'] === $newField['value']) {
+                continue;
+            }
+
+            $changed[] = [
+                'label'  => $newField['label'],
+                'old'    => $oldField['value'],
+                'new'    => $newField['value'],
+                'format' => 'raw',
+            ];
+        }
+
+        return $changed;
+    }
+
+    // ========================================================================
+    //  Value formatters
+    // ========================================================================
 
     private function formatFixForPeriod(float $value, string $periodName): string
     {
@@ -433,9 +382,7 @@ final readonly class SyncYcSalarySchemeService
             default => '',
         };
 
-        $money = $this->formatMoney($value);
-
-        return $suffix !== '' ? "{$money} {$suffix}" : $money;
+        return $this->joinWithSuffix($this->formatMoney($value), $suffix);
     }
 
     private function formatMinSalaryFix(float $value, int $periodType): string
@@ -446,14 +393,11 @@ final readonly class SyncYcSalarySchemeService
             default => '',
         };
 
-        $money = $this->formatMoney($value);
-
-        return $suffix !== '' ? "{$money} {$suffix}" : $money;
+        return $this->joinWithSuffix($this->formatMoney($value), $suffix);
     }
 
     private function formatRetroBonus(float $value, int $targetsType): string
     {
-        $percent = $this->formatPercent($value);
         $suffix = match ($targetsType) {
             0       => __('reports.salary_scheme.retro_bonus_target.services'),
             1       => __('reports.salary_scheme.retro_bonus_target.goods'),
@@ -461,7 +405,7 @@ final readonly class SyncYcSalarySchemeService
             default => '',
         };
 
-        return $suffix !== '' ? "{$percent} {$suffix}" : $percent;
+        return $this->joinWithSuffix($this->formatPercent($value), $suffix);
     }
 
     private function formatServiceValue(float $value, int $type): string
@@ -492,6 +436,15 @@ final readonly class SyncYcSalarySchemeService
         return $formatted . '%';
     }
 
+    private function joinWithSuffix(string $base, string $suffix): string
+    {
+        return $suffix !== '' ? "{$base} {$suffix}" : $base;
+    }
+
+    // ========================================================================
+    //  Rules sync (без изменений)
+    // ========================================================================
+
     /**
      * @param  RuleItemSettingDTO[]  $itemSettings
      */
@@ -521,9 +474,6 @@ final readonly class SyncYcSalarySchemeService
     }
 
     /**
-     * Идемпотентная синхронизация набора правил:
-     *   1 SELECT → 1 UPSERT → 1 DELETE.
-     *
      * @param  HasMany<YcSalarySchemeService|YcSalarySchemeGoods>  $relation
      * @param  class-string<YcSalarySchemeService|YcSalarySchemeGoods>  $model
      * @param  RuleItemSettingDTO[]  $itemSettings
@@ -579,17 +529,8 @@ final readonly class SyncYcSalarySchemeService
         if ($toUpsert !== []) {
             $model::upsert(
                 $toUpsert,
-                [
-                    'salary_id',
-                    'category_id',
-                    'item_id',
-                ],
-                [
-                    'company_id',
-                    'type',
-                    'value',
-                    'updated_at',
-                ],
+                ['salary_id', 'category_id', 'item_id'],
+                ['company_id', 'type', 'value', 'updated_at'],
             );
         }
 
@@ -607,37 +548,5 @@ final readonly class SyncYcSalarySchemeService
             'deleted'  => count($idsToDelete),
             'skipped'  => $skipped,
         ];
-    }
-
-    /**
-     * Удаляет схемы компании, которых больше нет в актуальном списке из YClients.
-     *
-     * ⚠️ Если $activeSalaryIds пуст — ничего не удаляем: пустой ответ API
-     * может быть временным сбоем, а каскадное удаление необратимо.
-     *
-     * @param  int[]  $activeSalaryIds
-     *
-     * @throws Throwable
-     */
-    public function deleteMissingSchemes(int $companyId, array $activeSalaryIds): void
-    {
-        $normalizedIds = array_values(array_unique(array_map(
-            static fn (mixed $id): int => (int) $id,
-            $activeSalaryIds,
-        )));
-
-        if ($normalizedIds === []) {
-            Log::channel('yclients')->warning(
-                'delete_missing_schemes: пустой список активных схем — удаление пропущено',
-                ['company_id' => $companyId],
-            );
-
-            return;
-        }
-
-        YcSalaryScheme::query()
-            ->where('company_id', $companyId)
-            ->whereNotIn('salary_id', $normalizedIds)
-            ->delete();
     }
 }

@@ -7,7 +7,7 @@ namespace App\Services\Formatters;
 final class SalarySchemeFormatter
 {
     /**
-     * @param  array<int, array{label: string, value: mixed, format?: string}>  $items
+     * @param  array<int, array{label: string, value: string}>  $items
      */
     public function formatSchemeAdded(string $branchName, string $schemeTitle, array $items): string
     {
@@ -17,14 +17,14 @@ final class SalarySchemeFormatter
             branchName: $branchName,
             schemeTitleLine: __('reports.salary_scheme.title', ['title' => "<b>{$schemeTitle}</b>"]),
             lines: array_map(
-                fn (array $item) => "{$item['label']}: <b>{$this->formatValue($item['value'], $item['format'] ?? null)}</b>",
+                fn (array $item) => "{$item['label']}: <b>{$item['value']}</b>",
                 $items,
             ),
         );
     }
 
     /**
-     * @param  array<int, array{label: string, old: mixed, new: mixed, format?: string}>  $items
+     * @param  array<int, array{label: string, old: string, new: string}>  $items
      */
     public function formatSchemeUpdated(string $branchName, string $oldTitle, string $newTitle, array $items): string
     {
@@ -33,7 +33,7 @@ final class SalarySchemeFormatter
                 'old' => $oldTitle,
                 'new' => "<b>{$newTitle}</b>",
             ])
-            : __('reports.salary_scheme.title', ['title' => $newTitle]);
+            : __('reports.salary_scheme.title', ['title' => "<b>{$newTitle}</b>"]);
 
         return $this->build(
             icon: '🟡',
@@ -41,19 +41,14 @@ final class SalarySchemeFormatter
             branchName: $branchName,
             schemeTitleLine: $schemeTitleLine,
             lines: array_map(
-                fn (array $item) => sprintf(
-                    '%s: %s -> <b>%s</b>',
-                    $item['label'],
-                    $this->formatValue($item['old'], $item['format'] ?? null),
-                    $this->formatValue($item['new'], $item['format'] ?? null),
-                ),
+                fn (array $item) => "{$item['label']}: {$item['old']} ➔ <b>{$item['new']}</b>",
                 $items,
             ),
         );
     }
 
     /**
-     * @param  array<int, array{label: string, value: mixed, format?: string}>  $items
+     * @param  array<int, array{label: string, value: string}>  $items
      */
     public function formatSchemeDeleted(string $branchName, string $schemeTitle, array $items): string
     {
@@ -63,7 +58,7 @@ final class SalarySchemeFormatter
             branchName: $branchName,
             schemeTitleLine: __('reports.salary_scheme.title', ['title' => $schemeTitle]),
             lines: array_map(
-                fn (array $item) => "{$item['label']}: {$this->formatValue($item['value'], $item['format'] ?? null)}",
+                fn (array $item) => "{$item['label']}: {$item['value']}",
                 $items,
             ),
         );
@@ -81,23 +76,14 @@ final class SalarySchemeFormatter
     ): string {
         $head = [
             "{$icon} {$header}",
-            '',
             __('reports.salary_scheme.branch', ['branch' => "<b>{$branchName}</b>"]),
             $schemeTitleLine,
         ];
 
-        return implode("\n", array_merge($head, $lines));
-    }
+        if ($lines !== []) {
+            $head[] = '';
+        }
 
-    /**
-     * Значения теперь приходят уже отформатированными ('raw').
-     * 'bool' остаётся для is_use_discount.
-     */
-    private function formatValue(mixed $value, ?string $format): string
-    {
-        return match ($format) {
-            'bool'  => $value ? __('reports.salary_scheme.yes') : __('reports.salary_scheme.no'),
-            default => (string) $value,
-        };
+        return implode("\n", array_merge($head, $lines));
     }
 }

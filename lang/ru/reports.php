@@ -66,8 +66,8 @@ return [
         'deleted_header' => 'Удалено правило расчёта',
 
         'branch' => 'Филиал: :branch',
-        'title' => 'Схема: :title',
-        'title_changed' => 'Схема: :old -> :new',
+        'title' => 'Название: :title',
+        'title_changed' => 'Название: :old ➔ :new',
 
         'yes' => 'Да',
         'no' => 'Нет',
