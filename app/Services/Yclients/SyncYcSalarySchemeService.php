@@ -17,7 +17,6 @@ use App\Services\Formatters\SalarySchemeFormatter;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 final readonly class SyncYcSalarySchemeService
@@ -78,12 +77,12 @@ final readonly class SyncYcSalarySchemeService
 
             $serviceResult = $this->syncServiceRules(
                 $scheme,
-                    $dto->service_rules?->item_settings ?? []
+                $dto->service_rules?->item_settings ?? []
             );
 
             $goodsResult = $this->syncGoodsRules(
                 $scheme,
-                    $dto->goods_rules?->item_settings ?? []
+                $dto->goods_rules?->item_settings ?? []
             );
 
             return [
@@ -127,7 +126,7 @@ final readonly class SyncYcSalarySchemeService
         );
 
         $serviceRulesChanged = $rulesChanges['service_changed'];
-        $goodsRulesChanged   = $rulesChanges['goods_changed'];
+        $goodsRulesChanged = $rulesChanges['goods_changed'];
 
         if (
             $oldTitle === $newTitle &&
@@ -268,31 +267,31 @@ final readonly class SyncYcSalarySchemeService
             'fix_for_period' => [
                 'label'  => __('reports.salary_scheme.fields.fix_for_period'),
                 'value'  => $this->formatFixForPeriod($fix, (string) ($dto->period_rules->period_name ?? 'hour')),
-                'is_set' => $fix != 0.0,
+                'is_set' => $fix !== 0.0,
             ],
             'min_salary_fix' => [
                 'label'  => __('reports.salary_scheme.fields.min_salary_fix'),
                 'value'  => $this->formatMinSalaryFix($minFix, (int) ($dto->guarantee_minimum_rules->min_salary_period_type ?? 0)),
-                'is_set' => $minFix != 0.0,
+                'is_set' => $minFix !== 0.0,
             ],
             'retro_bonus_percent' => [
                 'label'  => __('reports.salary_scheme.fields.retro_bonus_percent'),
                 'value'  => $this->formatRetroBonus($retro, (int) ($dto->retro_bonus_rules->targets_type ?? 0)),
-                'is_set' => $retro != 0.0,
+                'is_set' => $retro !== 0.0,
             ],
             'service_value' => [
                 'label'  => __('reports.salary_scheme.fields.service_value'),
                 'value'  => $this->formatServiceValue($service, (int) ($dto->service_rules->type ?? 0)),
-                'is_set' => $service != 0.0,
+                'is_set' => $service !== 0.0,
             ],
             'goods_value' => [
                 'label'  => __('reports.salary_scheme.fields.goods_value'),
                 'value'  => $this->formatGoodsValue($goods, (int) ($dto->goods_rules->type ?? 0)),
-                'is_set' => $goods != 0.0,
+                'is_set' => $goods !== 0.0,
             ],
             'is_use_discount' => [
-                'label'  => __('reports.salary_scheme.fields.is_use_discount'),
-                'value'  => $discount
+                'label' => __('reports.salary_scheme.fields.is_use_discount'),
+                'value' => $discount
                     ? __('reports.salary_scheme.yes')
                     : __('reports.salary_scheme.no'),
                 'is_set' => $discount,
@@ -316,31 +315,31 @@ final readonly class SyncYcSalarySchemeService
             'fix_for_period' => [
                 'label'  => __('reports.salary_scheme.fields.fix_for_period'),
                 'value'  => $this->formatFixForPeriod($fix, (string) $scheme->period_name),
-                'is_set' => $fix != 0.0,
+                'is_set' => $fix !== 0.0,
             ],
             'min_salary_fix' => [
                 'label'  => __('reports.salary_scheme.fields.min_salary_fix'),
                 'value'  => $this->formatMinSalaryFix($minFix, (int) $scheme->min_salary_period_type),
-                'is_set' => $minFix != 0.0,
+                'is_set' => $minFix !== 0.0,
             ],
             'retro_bonus_percent' => [
                 'label'  => __('reports.salary_scheme.fields.retro_bonus_percent'),
                 'value'  => $this->formatRetroBonus($retro, (int) $scheme->retro_bonus_targets_type),
-                'is_set' => $retro != 0.0,
+                'is_set' => $retro !== 0.0,
             ],
             'service_value' => [
                 'label'  => __('reports.salary_scheme.fields.service_value'),
                 'value'  => $this->formatServiceValue($service, (int) $scheme->service_type),
-                'is_set' => $service != 0.0,
+                'is_set' => $service !== 0.0,
             ],
             'goods_value' => [
                 'label'  => __('reports.salary_scheme.fields.goods_value'),
                 'value'  => $this->formatGoodsValue($goods, (int) $scheme->goods_type),
-                'is_set' => $goods != 0.0,
+                'is_set' => $goods !== 0.0,
             ],
             'is_use_discount' => [
-                'label'  => __('reports.salary_scheme.fields.is_use_discount'),
-                'value'  => $discount
+                'label' => __('reports.salary_scheme.fields.is_use_discount'),
+                'value' => $discount
                     ? __('reports.salary_scheme.yes')
                     : __('reports.salary_scheme.no'),
                 'is_set' => $discount,

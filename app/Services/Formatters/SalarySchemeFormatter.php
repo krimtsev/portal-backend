@@ -15,8 +15,7 @@ final class SalarySchemeFormatter
         array $items,
         int $companyId,
         int $salaryId,
-    ): string
-    {
+    ): string {
         return $this->build(
             icon: '🟢',
             header: __('reports.salary_scheme.added_header'),
@@ -83,8 +82,7 @@ final class SalarySchemeFormatter
         string $schemeTitle,
         array $items,
         int $companyId,
-    ): string
-    {
+    ): string {
         return $this->build(
             icon: '🔴',
             header: __('reports.salary_scheme.deleted_header'),
@@ -147,8 +145,7 @@ final class SalarySchemeFormatter
     private function resolveSchemeUrl(
         int $companyId,
         ?int $salaryId = null
-    ): string
-    {
+    ): string {
         $base = rtrim((string) config('yclients.url'), '/');
 
         if ($salaryId !== null) {
