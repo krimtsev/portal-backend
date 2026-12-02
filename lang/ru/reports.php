@@ -61,39 +61,39 @@ return [
         'item' => ':branch: :accepted / :missed / :total',
     ],
     'salary_scheme' => [
-        'added_header'   => 'Добавлено правило расчёта',
+        'added_header' => 'Добавлено правило расчёта',
         'updated_header' => 'Изменено правило расчёта',
         'deleted_header' => 'Удалено правило расчёта',
 
-        'branch'        => 'Филиал: :branch',
-        'title'         => 'Схема: :title',
+        'branch' => 'Филиал: :branch',
+        'title' => 'Схема: :title',
         'title_changed' => 'Схема: :old -> :new',
 
         'yes' => 'Да',
-        'no'  => 'Нет',
+        'no' => 'Нет',
 
         'fields' => [
-            'fix_for_period'      => 'Окладная часть',
-            'min_salary_fix'      => 'Гарантированный минимум',
+            'fix_for_period' => 'Окладная часть',
+            'min_salary_fix' => 'Гарантированный минимум',
             'retro_bonus_percent' => 'Процент от оборота',
-            'service_value'       => 'Процент от услуги',
-            'goods_value'         => 'Товары',
-            'is_use_discount'     => 'Учитывать скидки',
+            'service_value' => 'Процент от услуги',
+            'goods_value' => 'Товары',
+            'is_use_discount' => 'Учитывать скидки',
         ],
 
         'period' => [
-            'hour'  => 'в час',
-            'day'   => 'в день',
+            'hour' => 'в час',
+            'day' => 'в день',
             'month' => 'в месяц',
         ],
         'min_salary_period' => [
-            'day'   => 'в день',
+            'day' => 'в день',
             'month' => 'в месяц',
         ],
         'retro_bonus_target' => [
             'services' => 'за оказание услуг',
-            'goods'    => 'за продажу товаров',
-            'both'     => 'за оказание услуг и продажу товаров',
+            'goods' => 'за продажу товаров',
+            'both' => 'за оказание услуг и продажу товаров',
         ],
     ],
 ];

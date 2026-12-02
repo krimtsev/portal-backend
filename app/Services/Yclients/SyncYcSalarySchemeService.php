@@ -179,10 +179,10 @@ final readonly class SyncYcSalarySchemeService
 
         // Фиксированный оклад
         $fix_for_period = (float) ($dto->period_rules->fix_for_period ?? 0);
-        if ($fix_for_period != 0.0) {
+        if ($fix_for_period !== 0.0) {
             $added[] = [
-                'label'  => __('reports.salary_scheme.fields.fix_for_period'),
-                'value'  => $this->formatFixForPeriod(
+                'label' => __('reports.salary_scheme.fields.fix_for_period'),
+                'value' => $this->formatFixForPeriod(
                     $fix_for_period,
                     (string) ($dto->period_rules->period_name ?? 'hour')
                 ),
@@ -192,10 +192,10 @@ final readonly class SyncYcSalarySchemeService
 
         // Гарантированный минимум
         $min_salary_fix = (float) ($dto->guarantee_minimum_rules->min_salary_fix ?? 0);
-        if ($min_salary_fix != 0.0) {
+        if ($min_salary_fix !== 0.0) {
             $added[] = [
-                'label'  => __('reports.salary_scheme.fields.min_salary_fix'),
-                'value'  => $this->formatMinSalaryFix(
+                'label' => __('reports.salary_scheme.fields.min_salary_fix'),
+                'value' => $this->formatMinSalaryFix(
                     $min_salary_fix,
                     (int) ($dto->guarantee_minimum_rules->min_salary_period_type ?? 0)
                 ),
@@ -205,10 +205,10 @@ final readonly class SyncYcSalarySchemeService
 
         // Процент от оборота или прибыли
         $retro_bonus_rules = (float) ($dto->retro_bonus_rules->percent ?? 0);
-        if ($retro_bonus_rules != 0.0) {
+        if ($retro_bonus_rules !== 0.0) {
             $added[] = [
-                'label'  => __('reports.salary_scheme.fields.retro_bonus_percent'),
-                'value'  => $this->formatRetroBonus(
+                'label' => __('reports.salary_scheme.fields.retro_bonus_percent'),
+                'value' => $this->formatRetroBonus(
                     $retro_bonus_rules,
                     (int) ($dto->retro_bonus_rules->targets_type ?? 0)
                 ),
@@ -218,10 +218,10 @@ final readonly class SyncYcSalarySchemeService
 
         // Услуги
         $service_rules = (float) ($dto->service_rules->value ?? 0);
-        if ($service_rules != 0.0) {
+        if ($service_rules !== 0.0) {
             $added[] = [
-                'label'  => __('reports.salary_scheme.fields.service_value'),
-                'value'  => $this->formatServiceValue(
+                'label' => __('reports.salary_scheme.fields.service_value'),
+                'value' => $this->formatServiceValue(
                     $service_rules,
                     (int) ($dto->service_rules->type ?? 0)
                 ),
@@ -231,10 +231,10 @@ final readonly class SyncYcSalarySchemeService
 
         // Товары
         $goods_rules = (float) ($dto->goods_rules->value ?? 0);
-        if ($goods_rules != 0.0) {
+        if ($goods_rules !== 0.0) {
             $added[] = [
-                'label'  => __('reports.salary_scheme.fields.goods_value'),
-                'value'  => $this->formatGoodsValue(
+                'label' => __('reports.salary_scheme.fields.goods_value'),
+                'value' => $this->formatGoodsValue(
                     $goods_rules,
                     (int) ($dto->goods_rules->type ?? 0)
                 ),
@@ -243,23 +243,23 @@ final readonly class SyncYcSalarySchemeService
         }
 
         // Учитывать скидку
-        //$is_use_discount = (bool) $dto->is_use_discount;
-        //if ($is_use_discount) {
+        // $is_use_discount = (bool) $dto->is_use_discount;
+        // if ($is_use_discount) {
         //    $added[] = [
         //        'label'  => __('reports.salary_scheme.fields.is_use_discount'),
         //        'value'  => true,
         //        'format' => 'bool',
         //    ];
-        //}
+        // }
 
         if ($added === []) {
             return [];
         }
 
         return [
-            'added' => $added,
+            'added'   => $added,
             'updated' => [],
-            'deleted' => []
+            'deleted' => [],
         ];
     }
 
@@ -271,9 +271,9 @@ final readonly class SyncYcSalarySchemeService
     private function detectSchemeChanges(YcSalaryScheme $existing, SalarySchemeResponse $dto): array
     {
         $changes = [
-            'added' => [],
+            'added'   => [],
             'updated' => [],
-            'deleted' => []
+            'deleted' => [],
         ];
 
         // Фиксированный оклад
@@ -357,14 +357,14 @@ final readonly class SyncYcSalarySchemeService
         );
 
         // Учитывать скидку
-        //if ((bool) $existing->is_use_discount !== (bool) ($dto->is_use_discount ?? false)) {
+        // if ((bool) $existing->is_use_discount !== (bool) ($dto->is_use_discount ?? false)) {
         //    $changes['updated'][] = [
         //        'label'  => __('reports.salary_scheme.fields.is_use_discount'),
         //        'old'    => (bool) $existing->is_use_discount,
         //        'new'    => (bool) ($dto->is_use_discount ?? false),
         //        'format' => 'bool',
         //   ];
-        //}
+        // }
 
         return $changes;
     }
@@ -384,7 +384,7 @@ final readonly class SyncYcSalarySchemeService
         string $label,
     ): void {
         // Оба нуля — показывать нечего
-        if ($oldRaw == 0.0 && $newRaw == 0.0) {
+        if ($oldRaw === 0.0 && $newRaw === 0.0) {
             return;
         }
 
@@ -394,7 +394,7 @@ final readonly class SyncYcSalarySchemeService
         }
 
         // Добавление: 0 -> N
-        if ($oldRaw == 0.0 && $newRaw != 0.0) {
+        if ($oldRaw === 0.0 && $newRaw !== 0.0) {
             $changes['added'][] = [
                 'label'  => $label,
                 'value'  => $newFormatted,
@@ -405,7 +405,7 @@ final readonly class SyncYcSalarySchemeService
         }
 
         // Удаление: N -> 0
-        if ($oldRaw != 0.0 && $newRaw == 0.0) {
+        if ($oldRaw !== 0.0 && $newRaw === 0.0) {
             $changes['deleted'][] = [
                 'label'  => $label,
                 'value'  => $oldFormatted,
@@ -441,8 +441,8 @@ final readonly class SyncYcSalarySchemeService
     private function formatMinSalaryFix(float $value, int $periodType): string
     {
         $suffix = match ($periodType) {
-            0 => __('reports.salary_scheme.min_salary_period.day'),
-            1 => __('reports.salary_scheme.min_salary_period.month'),
+            0       => __('reports.salary_scheme.min_salary_period.day'),
+            1       => __('reports.salary_scheme.min_salary_period.month'),
             default => '',
         };
 
@@ -455,9 +455,9 @@ final readonly class SyncYcSalarySchemeService
     {
         $percent = $this->formatPercent($value);
         $suffix = match ($targetsType) {
-            0 => __('reports.salary_scheme.retro_bonus_target.services'),
-            1 => __('reports.salary_scheme.retro_bonus_target.goods'),
-            2 => __('reports.salary_scheme.retro_bonus_target.both'),
+            0       => __('reports.salary_scheme.retro_bonus_target.services'),
+            1       => __('reports.salary_scheme.retro_bonus_target.goods'),
+            2       => __('reports.salary_scheme.retro_bonus_target.both'),
             default => '',
         };
 
@@ -480,7 +480,7 @@ final readonly class SyncYcSalarySchemeService
 
     private function formatMoney(float $value): string
     {
-        $decimals = ($value == floor($value)) ? 0 : 2;
+        $decimals = ($value === floor($value)) ? 0 : 2;
 
         return number_format($value, $decimals, '.', ' ') . ' ₽';
     }
