@@ -14,6 +14,7 @@ final class SalarySchemeFormatter
         string $schemeTitle,
         array $items,
         int $companyId,
+        int $salaryId,
     ): string
     {
         return $this->build(
@@ -25,7 +26,8 @@ final class SalarySchemeFormatter
                 fn (array $item) => "{$item['label']}: <b>{$item['value']}</b>",
                 $items,
             ),
-            companyId: $companyId
+            companyId: $companyId,
+            salaryId: $salaryId
         );
     }
 
@@ -38,6 +40,7 @@ final class SalarySchemeFormatter
         string $newTitle,
         array $items,
         int $companyId,
+        int $salaryId,
         bool $serviceRulesChanged = false,
         bool $goodsRulesChanged = false,
     ): string {
@@ -54,11 +57,11 @@ final class SalarySchemeFormatter
         );
 
         if ($serviceRulesChanged) {
-            $lines[] = '📦 ' . __('reports.salary_scheme.fields.service_rules_changed');
+            $lines[] = __('reports.salary_scheme.fields.service_rules_changed');
         }
 
         if ($goodsRulesChanged) {
-            $lines[] = '📦 ' . __('reports.salary_scheme.fields.goods_rules_changed');
+            $lines[] = __('reports.salary_scheme.fields.goods_rules_changed');
         }
 
         return $this->build(
@@ -68,6 +71,7 @@ final class SalarySchemeFormatter
             schemeTitleLine: $schemeTitleLine,
             lines: $lines,
             companyId: $companyId,
+            salaryId: $salaryId,
         );
     }
 
@@ -90,40 +94,8 @@ final class SalarySchemeFormatter
                 fn (array $item) => "{$item['label']}: {$item['value']}",
                 $items,
             ),
-            companyId: $companyId
+            companyId: $companyId,
         );
-    }
-
-    /**
-     * @param  string[]  $lines
-     */
-    private function build(
-        string $icon,
-        string $header,
-        string $branchName,
-        string $schemeTitleLine,
-        array $lines,
-        int $companyId
-    ): string {
-        $head = [
-            "{$icon} {$header}",
-            '',
-            __('reports.salary_scheme.branch', ['branch' => "<b>{$branchName}</b>"]),
-            $schemeTitleLine,
-        ];
-
-        if ($lines !== []) {
-            $head[] = '';
-        }
-
-        $tail = [
-            '',
-            __('reports.salary_scheme.link', [
-                'url' => $this->resolveSchemeUrl($companyId),
-            ]),
-        ];
-
-        return implode("\n", array_merge($head, $lines, $tail));
     }
 
     public function formatNoActiveSchemes(string $branchName, int $companyId): string
@@ -139,9 +111,49 @@ final class SalarySchemeFormatter
         ]);
     }
 
-    private function resolveSchemeUrl(int $companyId): string
+    /**
+     * @param  string[]  $lines
+     */
+    private function build(
+        string $icon,
+        string $header,
+        string $branchName,
+        string $schemeTitleLine,
+        array $lines,
+        int $companyId,
+        ?int $salaryId = null,
+    ): string {
+        $head = [
+            "{$icon} {$header}",
+            '',
+            __('reports.salary_scheme.branch', ['branch' => "<b>{$branchName}</b>"]),
+            $schemeTitleLine,
+        ];
+
+        if ($lines !== []) {
+            $head[] = '';
+        }
+
+        $tail = [
+            '',
+            __('reports.salary_scheme.link', [
+                'url' => $this->resolveSchemeUrl($companyId, $salaryId),
+            ]),
+        ];
+
+        return implode("\n", array_merge($head, $lines, $tail));
+    }
+
+    private function resolveSchemeUrl(
+        int $companyId,
+        ?int $salaryId = null
+    ): string
     {
         $base = rtrim((string) config('yclients.url'), '/');
+
+        if ($salaryId !== null) {
+            return "{$base}/salary_params/edit/{$companyId}/{$salaryId}";
+        }
 
         return "{$base}/salary_params/list/{$companyId}";
     }

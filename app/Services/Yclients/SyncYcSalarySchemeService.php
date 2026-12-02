@@ -43,10 +43,12 @@ final readonly class SyncYcSalarySchemeService
         /** @var SalarySchemeResponse $dto */
         $dto = SalarySchemeResponse::from($schemeData);
 
+        $salaryId = $dto->id;
+
         /** @var YcSalaryScheme|null $existingScheme */
         $existingScheme = YcSalaryScheme::query()
             ->where('company_id', $companyId)
-            ->where('salary_id', $dto->id)
+            ->where('salary_id', $salaryId)
             ->first();
 
         $rulesChanges = DB::transaction(function () use ($companyId, $dto): array {
@@ -102,12 +104,13 @@ final readonly class SyncYcSalarySchemeService
 
             SendSalarySchemeNotificationJob::dispatch(
                 $companyId,
-                $dto->id,
+                $salaryId,
                 $this->formatter->formatSchemeAdded(
                     branchName: $branchName,
                     schemeTitle: (string) $dto->title,
                     items: $items,
                     companyId: $companyId,
+                    salaryId: $salaryId,
                 ),
             );
 
@@ -137,13 +140,14 @@ final readonly class SyncYcSalarySchemeService
 
         SendSalarySchemeNotificationJob::dispatch(
             $companyId,
-            $dto->id,
+            $salaryId,
             $this->formatter->formatSchemeUpdated(
                 branchName: $branchName,
                 oldTitle: $oldTitle,
                 newTitle: $newTitle,
                 items: $changed,
                 companyId: $companyId,
+                salaryId: $salaryId,
                 serviceRulesChanged: $serviceRulesChanged,
                 goodsRulesChanged: $goodsRulesChanged,
             ),
