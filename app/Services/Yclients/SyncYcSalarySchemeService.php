@@ -91,7 +91,12 @@ final readonly class SyncYcSalarySchemeService
             SendSalarySchemeNotificationJob::dispatch(
                 $companyId,
                 $dto->id,
-                $this->formatter->formatSchemeAdded($branchName, (string) $dto->title, $items),
+                $this->formatter->formatSchemeAdded(
+                    $branchName,
+                    (string) $dto->title,
+                    $items,
+                    $companyId,
+                ),
             );
 
             return;
@@ -113,7 +118,13 @@ final readonly class SyncYcSalarySchemeService
         SendSalarySchemeNotificationJob::dispatch(
             $companyId,
             $dto->id,
-            $this->formatter->formatSchemeUpdated($branchName, $oldTitle, $newTitle, $changed),
+            $this->formatter->formatSchemeUpdated(
+                $branchName,
+                $oldTitle,
+                $newTitle,
+                $changed,
+                $companyId,
+            ),
         );
     }
 
@@ -136,10 +147,16 @@ final readonly class SyncYcSalarySchemeService
         )));
 
         if ($normalizedIds === []) {
-            Log::channel('yclients')->warning(
-                'delete_missing_schemes: пустой список активных схем — удаление пропущено',
-                ['company_id' => $companyId],
-            );
+            if ($this->shouldNotify()) {
+                SendSalarySchemeNotificationJob::dispatch(
+                    $companyId,
+                    0,
+                    $this->formatter->formatNoActiveSchemes(
+                        $this->resolveBranchName($companyId),
+                        $companyId,
+                    ),
+                );
+            }
 
             return;
         }
@@ -169,7 +186,12 @@ final readonly class SyncYcSalarySchemeService
                 SendSalarySchemeNotificationJob::dispatch(
                     $companyId,
                     $snapshotSalaryId,
-                    $this->formatter->formatSchemeDeleted($branchName, $snapshotTitle, $snapshotItems),
+                    $this->formatter->formatSchemeDeleted(
+                        $branchName,
+                        $snapshotTitle,
+                        $snapshotItems,
+                        $companyId,
+                    ),
                 );
             }
         }

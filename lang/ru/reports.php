@@ -69,6 +69,9 @@ return [
         'title' => 'Название: :title',
         'title_changed' => 'Название: :old ➔ :new',
 
+        'no_active_schemes' => 'В филиале :branch не было найдено ни одного правила расчёта.',
+        'link' => '<a href=":url">Открыть в YClients</a>',
+
         'yes' => 'Да',
         'no' => 'Нет',
 

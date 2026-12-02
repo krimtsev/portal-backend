@@ -9,7 +9,12 @@ final class SalarySchemeFormatter
     /**
      * @param  array<int, array{label: string, value: string}>  $items
      */
-    public function formatSchemeAdded(string $branchName, string $schemeTitle, array $items): string
+    public function formatSchemeAdded(
+        string $branchName,
+        string $schemeTitle,
+        array $items,
+        int $companyId,
+    ): string
     {
         return $this->build(
             icon: '🟢',
@@ -20,13 +25,20 @@ final class SalarySchemeFormatter
                 fn (array $item) => "{$item['label']}: <b>{$item['value']}</b>",
                 $items,
             ),
+            companyId: $companyId
         );
     }
 
     /**
      * @param  array<int, array{label: string, old: string, new: string}>  $items
      */
-    public function formatSchemeUpdated(string $branchName, string $oldTitle, string $newTitle, array $items): string
+    public function formatSchemeUpdated(
+        string $branchName,
+        string $oldTitle,
+        string $newTitle,
+        array $items,
+        int $companyId,
+    ): string
     {
         $schemeTitleLine = $oldTitle !== $newTitle
             ? __('reports.salary_scheme.title_changed', [
@@ -44,13 +56,19 @@ final class SalarySchemeFormatter
                 fn (array $item) => "{$item['label']}: {$item['old']} ➔ <b>{$item['new']}</b>",
                 $items,
             ),
+            companyId: $companyId
         );
     }
 
     /**
      * @param  array<int, array{label: string, value: string}>  $items
      */
-    public function formatSchemeDeleted(string $branchName, string $schemeTitle, array $items): string
+    public function formatSchemeDeleted(
+        string $branchName,
+        string $schemeTitle,
+        array $items,
+        int $companyId,
+    ): string
     {
         return $this->build(
             icon: '🔴',
@@ -61,6 +79,7 @@ final class SalarySchemeFormatter
                 fn (array $item) => "{$item['label']}: {$item['value']}",
                 $items,
             ),
+            companyId: $companyId
         );
     }
 
@@ -73,6 +92,7 @@ final class SalarySchemeFormatter
         string $branchName,
         string $schemeTitleLine,
         array $lines,
+        int $companyId
     ): string {
         $head = [
             "{$icon} {$header}",
@@ -85,6 +105,33 @@ final class SalarySchemeFormatter
             $head[] = '';
         }
 
-        return implode("\n", array_merge($head, $lines));
+        $tail = [
+            '',
+            __('reports.salary_scheme.link', [
+                'url' => $this->resolveSchemeUrl($companyId),
+            ]),
+        ];
+
+        return implode("\n", array_merge($head, $lines, $tail));
+    }
+
+    public function formatNoActiveSchemes(string $branchName, int $companyId): string
+    {
+        return implode("\n", [
+            __('reports.salary_scheme.no_active_schemes', [
+                'branch' => "<b>{$branchName}</b>",
+            ]),
+            '',
+            __('reports.salary_scheme.link', [
+                'url' => $this->resolveSchemeUrl($companyId),
+            ]),
+        ]);
+    }
+
+    private function resolveSchemeUrl(int $companyId): string
+    {
+        $base = rtrim((string) config('yclients.url'), '/');
+
+        return "{$base}/salary_params/list/{$companyId}";
     }
 }
