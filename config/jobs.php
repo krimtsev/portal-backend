@@ -13,6 +13,9 @@ return [
     // Уведомление об изменении данных сотрудников
     'staff_notifications' => (bool) env('JOB_STAFF_NOTIFICATIONS', false),
 
+    // Уведомление об изменении схем расчета зарплаты
+    'salary_scheme_notifications' => (bool) env('JOB_SALARY_SCHEME_NOTIFICATIONS', false),
+
     // Доступность задач синхронизации с Yclients
     'yclients' => [
         'comments'             => (bool) env('JOB_YCLIENTS_COMMENTS', false),

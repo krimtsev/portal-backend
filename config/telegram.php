@@ -51,6 +51,10 @@ return [
             'chat_id' => env('TELEGRAM_STAFF_UPDATES_CHAT_ID'),
             'bot'     => 'notification',
         ],
+        'salary_scheme_updates' => [
+            'chat_id' => env('TELEGRAM_SALARY_SCHEME_UPDATES_CHAT_ID'),
+            'bot'     => 'notification',
+        ],
     ],
 
     /*

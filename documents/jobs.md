@@ -86,6 +86,14 @@ php artisan yclients:sync-staff-month-stats
 > --month= : Полный месяц в формате YYYY-MM  
 > --company_id= : Конкретный ID компании из YClients (yclients_id)
 
+### Синхронизация списка расчета Заработной оплаты
+```
+php artisan yclients:sync-salary-schemes
+```
+
+ключи
+> --company_id= : Конкретный ID компании из YClients (yclients_id)
+
 ### Синхронизация черных списков телефонных номеров c Mango API
 ```
 php artisan mango:sync-blacklist
@@ -101,8 +109,7 @@ php artisan mango:sync-daily-calls
 
 ключи
 > --date= : Конкретный день в формате YYYY-MM-DD  
-> 
-> 
+
 ### Синхронизация списка входящих звонков c Mango API за N (30) минут
 ```
 php artisan mango:sync-recent-calls
