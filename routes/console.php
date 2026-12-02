@@ -145,6 +145,14 @@ Schedule::command('reports:send-wahelp-reminders')
     ->dailyAt('12:00');
 
 /**
+ * Синхронизация правил расчета зарплат из YClients
+ * Рассылка изменений данных в правилах расчета зарплат
+ */
+Schedule::command('yclients:sync-salary-schemes')
+    ->timezone('Europe/Moscow')
+    ->dailyAt('13:00');
+
+/**
  * Рассылка ежедневных отчетов о пропущенных звонках
  */
 Schedule::command('report:send-daily-missed-calls')

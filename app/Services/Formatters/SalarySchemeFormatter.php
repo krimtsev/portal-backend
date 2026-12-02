@@ -76,6 +76,7 @@ final class SalarySchemeFormatter
     ): string {
         $head = [
             "{$icon} {$header}",
+            '',
             __('reports.salary_scheme.branch', ['branch' => "<b>{$branchName}</b>"]),
             $schemeTitleLine,
         ];
