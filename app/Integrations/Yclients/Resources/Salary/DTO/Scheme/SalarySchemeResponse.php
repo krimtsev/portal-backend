@@ -25,8 +25,8 @@ final class SalarySchemeResponse extends ValidateResponse
         public readonly LoyaltySettingsDTO $loyalty_settings,
         public readonly ActivityRulesDTO $activity_rules,
         public readonly LoyaltyDiscountRulesDTO $loyalty_discount_rules,
-        public readonly VatRuleDTO $vat_service_rule,
-        public readonly VatRuleDTO $vat_good_rule,
+        public readonly ?VatRuleDTO $vat_service_rule,
+        public readonly ?VatRuleDTO $vat_good_rule,
     ) {}
 
     protected static function rules(): array
@@ -47,8 +47,8 @@ final class SalarySchemeResponse extends ValidateResponse
             'loyalty_settings'                                => ['required', 'array'],
             'activity_rules'                                  => ['required', 'array'],
             'loyalty_discount_rules'                          => ['required', 'array'],
-            'vat_service_rule'                                => ['required', 'array'],
-            'vat_good_rule'                                   => ['required', 'array'],
+            'vat_service_rule'                                => ['nullable', 'array'],
+            'vat_good_rule'                                   => ['nullable', 'array'],
         ];
     }
 
@@ -88,8 +88,8 @@ final class SalarySchemeResponse extends ValidateResponse
             loyalty_settings: $validated['loyalty_settings'],
             activity_rules: $validated['activity_rules'],
             loyalty_discount_rules: $validated['loyalty_discount_rules'],
-            vat_service_rule: $validated['vat_service_rule'],
-            vat_good_rule: $validated['vat_good_rule'],
+            vat_service_rule: $validated['vat_service_rule'] ?? null,
+            vat_good_rule: $validated['vat_good_rule'] ?? null,
         );
     }
 }
