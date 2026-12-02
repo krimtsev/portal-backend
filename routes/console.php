@@ -93,7 +93,7 @@ Schedule::command('yclients:sync-company-staff')
  */
 Schedule::command('mango:sync-blacklist')
     ->timezone('Europe/Moscow')
-    ->hourly();
+    ->everySixHours();
 
 /**
  * Рассылка отчетов по новым клиентам
