@@ -15,7 +15,8 @@ use Throwable;
 final class SyncYcSalarySchemesCommand extends Command
 {
     protected $signature = 'yclients:sync-salary-schemes
-                            {--company_id= : Конкретный ID компании из YClients}';
+                            {--company_id= : Конкретный ID компании из YClients}
+                            {--silent : Не отправлять уведомления}';
 
     protected $description = 'Синхронизация схем расчета зарплаты из YClients';
 
@@ -26,6 +27,8 @@ final class SyncYcSalarySchemesCommand extends Command
 
             return self::SUCCESS;
         }
+
+        $skipNotification = (bool) $this->option('silent');
 
         $query = Partner::query()->withActiveYclients();
 
@@ -49,7 +52,10 @@ final class SyncYcSalarySchemesCommand extends Command
 
         $jobs = [];
         foreach ($partners as $partner) {
-            $jobs[] = new ProcessPartnerSalarySchemesJob((int) $partner->yclients_id);
+            $jobs[] = new ProcessPartnerSalarySchemesJob(
+                companyId: (int) $partner->yclients_id,
+                skipNotification: $skipNotification,
+            );
             $bar->advance();
         }
 

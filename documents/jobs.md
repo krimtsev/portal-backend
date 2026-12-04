@@ -93,6 +93,7 @@ php artisan yclients:sync-salary-schemes
 
 ключи
 > --company_id= : Конкретный ID компании из YClients (yclients_id)
+> --silent : Не отправлять уведомления
 
 ### Синхронизация черных списков телефонных номеров c Mango API
 ```

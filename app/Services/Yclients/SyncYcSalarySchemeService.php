@@ -30,7 +30,11 @@ final readonly class SyncYcSalarySchemeService
      * @throws YclientsException
      * @throws Throwable
      */
-    public function sync(int $companyId, int $salaryId): void
+    public function sync(
+        int $companyId,
+        int $salaryId,
+        bool $skipNotification = false
+    ): void
     {
         $rawResponse = $this->salaryResource->getSalaryById($companyId, $salaryId);
         $schemeData = $rawResponse['data'] ?? [];
@@ -91,7 +95,7 @@ final readonly class SyncYcSalarySchemeService
             ];
         });
 
-        if (!$this->shouldNotify()) {
+        if ($skipNotification || !$this->shouldNotify()) {
             return;
         }
 
@@ -172,7 +176,11 @@ final readonly class SyncYcSalarySchemeService
      *
      * @throws Throwable
      */
-    public function deleteMissingSchemes(int $companyId, array $activeSalaryIds): void
+    public function deleteMissingSchemes(
+        int $companyId,
+        array $activeSalaryIds,
+        bool $skipNotification = false
+    ): void
     {
         $normalizedIds = array_values(array_unique(array_map(
             static fn (mixed $id): int => (int) $id,
@@ -180,7 +188,7 @@ final readonly class SyncYcSalarySchemeService
         )));
 
         if ($normalizedIds === []) {
-            if ($this->shouldNotify()) {
+            if (!$skipNotification && $this->shouldNotify()) {
                 SendSalarySchemeNotificationJob::dispatch(
                     $companyId,
                     0,

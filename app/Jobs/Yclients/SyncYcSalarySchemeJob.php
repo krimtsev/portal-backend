@@ -31,6 +31,7 @@ final class SyncYcSalarySchemeJob implements ShouldBeUnique, ShouldQueue
     public function __construct(
         public readonly int $companyId,
         public readonly int $salaryId,
+        public readonly bool $skipNotification,
     ) {
         $this->onQueue(QueueName::YCLIENTS->value);
     }
@@ -61,7 +62,11 @@ final class SyncYcSalarySchemeJob implements ShouldBeUnique, ShouldQueue
         }
 
         try {
-            $service->sync($this->companyId, $this->salaryId);
+            $service->sync(
+                $this->companyId,
+                $this->salaryId,
+                $this->skipNotification,
+            );
         } catch (Throwable $e) {
             Log::error("Сбой синхронизации схемы {$this->salaryId} компании {$this->companyId}: {$e->getMessage()}");
             throw $e;

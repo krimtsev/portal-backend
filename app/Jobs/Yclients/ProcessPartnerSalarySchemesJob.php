@@ -33,6 +33,7 @@ final class ProcessPartnerSalarySchemesJob implements ShouldBeUnique, ShouldQueu
 
     public function __construct(
         public readonly int $companyId,
+        public readonly bool $skipNotification,
     ) {
         $this->onQueue(QueueName::YCLIENTS->value);
     }
@@ -81,7 +82,11 @@ final class ProcessPartnerSalarySchemesJob implements ShouldBeUnique, ShouldQueu
 
             $salaryIds = array_values(array_filter(array_column($items, 'id')));
 
-            $syncService->deleteMissingSchemes($this->companyId, $salaryIds);
+            $syncService->deleteMissingSchemes(
+                companyId: $this->companyId,
+                activeSalaryIds: $salaryIds,
+                skipNotification: $this->skipNotification,
+            );
 
             if (empty($salaryIds)) {
                 return;
@@ -91,6 +96,7 @@ final class ProcessPartnerSalarySchemesJob implements ShouldBeUnique, ShouldQueu
                 fn (int $salaryId) => new SyncYcSalarySchemeJob(
                     companyId: $this->companyId,
                     salaryId: $salaryId,
+                    skipNotification: $this->skipNotification
                 ),
                 $salaryIds
             );
