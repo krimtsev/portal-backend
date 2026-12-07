@@ -15,20 +15,6 @@ use Illuminate\Support\Facades\Cache;
 final class StatisticsPartnerService
 {
     /**
-     * Получает статистику доходов компании за динамическое количество месяцев от указанной даты.
-     */
-    public function getMonthlyIncomeStats(Partner $partner, string $date, int $monthsCount = 6): array
-    {
-        $companyId = (int) $partner->yclients_id;
-
-        if (!$companyId) {
-            return [];
-        }
-
-        return $this->calculateStats($companyId, $date, $monthsCount);
-    }
-
-    /**
      * Статистика по партнеру за последние 4 месяца
      * используется на главной странице портала
      */
@@ -84,6 +70,73 @@ final class StatisticsPartnerService
             $result[$currentMonth] = [
                 'value'   => (int) round($currentTotal),
                 'percent' => MathHelper::calculatePercent($currentTotal, $previousTotal),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Детализированная статистика доходов (всего / товары / услуги)
+     * за указанный месяц и N предыдущих (по умолчанию 6 месяцев).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getMonthlyIncomeStats(Partner $partner, string $date, int $monthsCount = 6): array
+    {
+        $companyId = (int) $partner->yclients_id;
+
+        if (!$companyId) {
+            return [];
+        }
+
+        $referenceDate = DateHelper::parseMonthWithoutShift($date);
+
+        $endDate = $referenceDate->copy()->endOfMonth()->format('Y-m-d');
+        $startDate = $referenceDate->copy()
+            ->subMonths($monthsCount - 1)
+            ->startOfMonth()
+            ->format('Y-m-d');
+
+        $stats = YcCompanyStat::forCompany($companyId)
+            ->monthlyForPeriod($startDate, $endDate)
+            ->get([
+                'start_date',
+                'income_total',
+                'income_goods',
+                'income_services',
+            ]);
+
+        $monthlyData = [];
+
+        foreach ($stats as $stat) {
+            $monthKey = Carbon::parse($stat->start_date)->startOfMonth()->format('Y-m-d');
+
+            $monthlyData[$monthKey] ??= [
+                'income_total'    => 0.0,
+                'income_goods'    => 0.0,
+                'income_services' => 0.0,
+            ];
+
+            $monthlyData[$monthKey]['income_total'] += (float) $stat->income_total;
+            $monthlyData[$monthKey]['income_goods'] += (float) $stat->income_goods;
+            $monthlyData[$monthKey]['income_services'] += (float) $stat->income_services;
+        }
+
+        $result = [];
+        for ($i = 0; $i < $monthsCount; $i++) {
+            $monthKey = $referenceDate->copy()->subMonths($i)->startOfMonth()->format('Y-m-d');
+            $data = $monthlyData[$monthKey] ?? [
+                'income_total'    => 0.0,
+                'income_goods'    => 0.0,
+                'income_services' => 0.0,
+            ];
+
+            $result[] = [
+                'month'           => $monthKey,
+                'income_total'    => (int) round($data['income_total']),
+                'income_goods'    => (int) round($data['income_goods']),
+                'income_services' => (int) round($data['income_services']),
             ];
         }
 

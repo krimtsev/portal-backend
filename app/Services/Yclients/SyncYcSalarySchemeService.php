@@ -34,8 +34,7 @@ final readonly class SyncYcSalarySchemeService
         int $companyId,
         int $salaryId,
         bool $skipNotification = false
-    ): void
-    {
+    ): void {
         $rawResponse = $this->salaryResource->getSalaryById($companyId, $salaryId);
         $schemeData = $rawResponse['data'] ?? [];
 
@@ -180,8 +179,7 @@ final readonly class SyncYcSalarySchemeService
         int $companyId,
         array $activeSalaryIds,
         bool $skipNotification = false
-    ): void
-    {
+    ): void {
         $normalizedIds = array_values(array_unique(array_map(
             static fn (mixed $id): int => (int) $id,
             $activeSalaryIds,

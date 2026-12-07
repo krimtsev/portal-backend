@@ -9,15 +9,18 @@ use App\Helpers\Cache;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Statistics\StatisticsStaffDetailsRequest;
 use App\Http\Requests\Statistics\StatisticsStaffRequest;
+use App\Http\Requests\Statistics\StatisticsStaffServicesRequest;
 use App\Http\Requests\Statistics\StatisticsTotalCompareRequest;
 use App\Http\Resources\Statistics\StatisticsStaffCompareResource;
 use App\Http\Resources\Statistics\StatisticsStaffDetailsResource;
 use App\Http\Resources\Statistics\StatisticsStaffResource;
+use App\Http\Resources\Statistics\StatisticsStaffServicesResource;
 use App\Http\Resources\Statistics\StatisticsTotalCompareResource;
 use App\Models\Partner\Partner;
 use App\Responses\JsonResponse;
 use App\Services\Statistics\StatisticsStaffDetailsService;
 use App\Services\Statistics\StatisticsStaffService;
+use App\Services\Statistics\StatisticsStaffServicesService;
 use App\Services\Statistics\StatisticsStaffTotalService;
 
 final class StatisticsStaffController extends Controller
@@ -26,6 +29,7 @@ final class StatisticsStaffController extends Controller
         private readonly StatisticsStaffService $staffStatisticsService,
         private readonly StatisticsStaffTotalService $staffTotalStatisticsService,
         private readonly StatisticsStaffDetailsService $staffDetailsStatisticsService,
+        private readonly StatisticsStaffServicesService $staffServicesStatisticsService,
     ) {}
 
     public function list(StatisticsStaffRequest $request)
@@ -98,6 +102,24 @@ final class StatisticsStaffController extends Controller
 
         return JsonResponse::Send([
             'data' => (new StatisticsStaffDetailsResource($data))->resolve(),
+        ]);
+    }
+
+    public function staffServices(StatisticsStaffServicesRequest $request)
+    {
+        $partner = Partner::findOrFail($request->input('partner_id'));
+        $companyId = (int) $partner->yclients_id;
+        $staffId = (int) $request->input('staff_id');
+        $date = (string) $request->input('date');
+
+        $data = $this->staffServicesStatisticsService->getStaffServices(
+            $companyId,
+            $staffId,
+            $date
+        );
+
+        return JsonResponse::Send([
+            'data' => StatisticsStaffServicesResource::collection($data)->resolve(),
         ]);
     }
 }

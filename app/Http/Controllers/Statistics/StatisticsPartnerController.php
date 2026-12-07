@@ -19,7 +19,7 @@ final class StatisticsPartnerController extends Controller
     ) {}
 
     /**
-     * Статистика по филиалам (dashboard)
+     * Статистика по филиалам
      */
     public function income(StatisticsPartnerRequest $request): \Illuminate\Http\JsonResponse
     {
@@ -32,7 +32,11 @@ final class StatisticsPartnerController extends Controller
         $stats = Cache::remember(
             "statistics_partner_income_{$companyId}_{$date}_{$monthsCount}_months",
             now()->addHours(3),
-            fn () => $this->statisticsService->getMonthlyIncomeStats($partner, $date, $monthsCount),
+            fn () => $this->statisticsService->getMonthlyIncomeStats(
+                $partner,
+                $date,
+                $monthsCount
+            ),
             StatisticsCache::YC_STATISTICS_TAG
         );
 

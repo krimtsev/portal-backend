@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers;
+use App\Http\Controllers\Statistics\StatisticsPartnerPerformanceController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/dashboard')
@@ -119,6 +120,8 @@ Route::prefix('v1/dashboard')
             ->group(function () {
                 Route::get('staff/list', [Controllers\Statistics\StatisticsStaffController::class, 'list']);
                 Route::get('partner/income', [Controllers\Statistics\StatisticsPartnerController::class, 'income']);
+                Route::post('partner-performance/list', [StatisticsPartnerPerformanceController::class, 'list']);
+                Route::get('partner-performance/export', [StatisticsPartnerPerformanceController::class, 'export']);
             });
 
         Route::prefix('event-calendar')
