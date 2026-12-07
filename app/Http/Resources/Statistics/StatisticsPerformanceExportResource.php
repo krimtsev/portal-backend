@@ -15,12 +15,12 @@ final class StatisticsPerformanceExportResource extends JsonResource
             'name'                    => $this->name,
             'disabled'                => (bool) $this->disabled,
             'company_id'              => $this->company_id,
-            'income_total'            => $this->income_total,
-            'income_goods'            => $this->income_goods,
-            'income_services'         => $this->income_services,
-            'income_average'          => $this->income_average,
-            'income_average_services' => $this->income_average_services,
-            'fullness_percent'        => $this->fullness_percent,
+            'income_total'            => $this->income_total ?? 0.00,
+            'income_goods'            => $this->income_goods ?? 0.00,
+            'income_services'         => $this->income_services ?? 0.00,
+            'income_average'          => $this->income_average ?? 0.00,
+            'income_average_services' => $this->income_average_services ?? 0.00,
+            'fullness_percent'        => $this->fullness_percent ?? 0.00,
         ];
     }
 }
