@@ -27,7 +27,7 @@ final class StatisticsPartnerService
             return [];
         }
 
-        $companyId = (int) $yclientsId;
+        $companyId = (int)$yclientsId;
 
         return Cache::remember(
             "company_finances_{$companyId}_last_4_months",
@@ -68,7 +68,7 @@ final class StatisticsPartnerService
             $previousTotal = $monthlyTotals[$previousMonth] ?? 0.0;
 
             $result[$currentMonth] = [
-                'value'   => (int) round($currentTotal),
+                'value' => (int)round($currentTotal),
                 'percent' => MathHelper::calculatePercent($currentTotal, $previousTotal),
             ];
         }
@@ -84,7 +84,7 @@ final class StatisticsPartnerService
      */
     public function getMonthlyIncomeStats(Partner $partner, string $date, int $monthsCount = 6): array
     {
-        $companyId = (int) $partner->yclients_id;
+        $companyId = (int)$partner->yclients_id;
 
         if (!$companyId) {
             return [];
@@ -113,33 +113,102 @@ final class StatisticsPartnerService
             $monthKey = Carbon::parse($stat->start_date)->startOfMonth()->format('Y-m-d');
 
             $monthlyData[$monthKey] ??= [
-                'income_total'    => 0.0,
-                'income_goods'    => 0.0,
+                'income_total' => 0.0,
+                'income_goods' => 0.0,
                 'income_services' => 0.0,
             ];
 
-            $monthlyData[$monthKey]['income_total'] += (float) $stat->income_total;
-            $monthlyData[$monthKey]['income_goods'] += (float) $stat->income_goods;
-            $monthlyData[$monthKey]['income_services'] += (float) $stat->income_services;
+            $monthlyData[$monthKey]['income_total'] += (float)$stat->income_total;
+            $monthlyData[$monthKey]['income_goods'] += (float)$stat->income_goods;
+            $monthlyData[$monthKey]['income_services'] += (float)$stat->income_services;
         }
 
         $result = [];
         for ($i = 0; $i < $monthsCount; $i++) {
             $monthKey = $referenceDate->copy()->subMonths($i)->startOfMonth()->format('Y-m-d');
             $data = $monthlyData[$monthKey] ?? [
-                'income_total'    => 0.0,
-                'income_goods'    => 0.0,
+                'income_total' => 0.0,
+                'income_goods' => 0.0,
                 'income_services' => 0.0,
             ];
 
             $result[] = [
-                'month'           => $monthKey,
-                'income_total'    => (int) round($data['income_total']),
-                'income_goods'    => (int) round($data['income_goods']),
-                'income_services' => (int) round($data['income_services']),
+                'month' => $monthKey,
+                'income_total' => (int)round($data['income_total']),
+                'income_goods' => (int)round($data['income_goods']),
+                'income_services' => (int)round($data['income_services']),
             ];
         }
 
         return $result;
+    }
+
+    /**
+     * Позиция партнёра по income_total среди активных партнёров с yclients_id.
+     *
+     * @return array{place: int|null, total: int}
+     */
+    public function getPartnerRating(Partner $partner, string $date): array
+    {
+        $companyId = (int)$partner->yclients_id;
+
+        if (!$companyId) {
+            return [
+                'place' => null,
+                'total' => 0
+            ];
+        }
+
+        $referenceDate = DateHelper::parseMonthWithoutShift($date);
+        $startDate = $referenceDate->copy()->startOfMonth()->format('Y-m-d');
+        $endDate = $referenceDate->copy()->endOfMonth()->format('Y-m-d');
+
+        $activeCompanyIds = Partner::query()
+            ->withActiveYclients()
+            ->pluck('yclients_id')
+            ->filter()
+            ->map(fn($id) => (int)$id)
+            ->unique()
+            ->values()
+            ->toArray();
+
+        $totalPartners = count($activeCompanyIds);
+
+        if ($totalPartners === 0) {
+            return [
+                'place' => null,
+                'total' => 0
+            ];
+        }
+
+        // Если выбранный партнёр не входит в активный пул — не ранжируем
+        if (!in_array($companyId, $activeCompanyIds, true)) {
+            return [
+                'place' => null,
+                'total' => $totalPartners
+            ];
+        }
+
+        // Суммарный доход каждой компании за выбранный месяц
+        $incomes = YcCompanyStat::query()
+            ->whereIn('company_id', $activeCompanyIds)
+            ->monthlyForPeriod($startDate, $endDate)
+            ->selectRaw('company_id, SUM(income_total) as total_income')
+            ->groupBy('company_id')
+            ->get()
+            ->mapWithKeys(fn($row) => [(int)$row->company_id => (float)$row->total_income]);
+
+        $selectedIncome = $incomes->get($companyId, 0.0);
+
+        // N — позиция: 1 + количество партнёров с большим доходом
+        $higherCount = $incomes->filter(
+            fn($income) => $income > $selectedIncome
+        )->count();
+
+        return [
+            'place' => $higherCount + 1,
+            'total' => $totalPartners,
+        ];
+
     }
 }

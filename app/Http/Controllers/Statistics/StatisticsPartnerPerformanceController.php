@@ -34,7 +34,6 @@ final class StatisticsPartnerPerformanceController extends Controller
                 'yc_company_stats.income_services',
                 'yc_company_stats.income_average',
                 'yc_company_stats.income_average_services',
-                'yc_company_stats.fullness_percent',
             ]);
 
         $result = Pagination::paginate(
@@ -48,13 +47,18 @@ final class StatisticsPartnerPerformanceController extends Controller
                 'income_services',
                 'income_average',
                 'income_average_services',
-                'fullness_percent',
             ],
             [
                 'disabled',
             ],
             tieBreaker: 'partners.name'
         );
+
+        // Добавляем нумерацию для определения рейтинга
+        $offset = ($result['page']['currentPage'] - 1) * $result['page']['perPage'];
+        foreach ($result['list'] as $index => $item) {
+            $item->row_number = $offset + $index + 1;
+        }
 
         $result['list'] = StatisticsPerformanceListResource::collection($result['list']);
 
@@ -81,7 +85,6 @@ final class StatisticsPartnerPerformanceController extends Controller
                 'yc_company_stats.income_services',
                 'yc_company_stats.income_average',
                 'yc_company_stats.income_average_services',
-                'yc_company_stats.fullness_percent',
                 'yc_company_stats.client_new',
                 'yc_company_stats.client_return',
                 'yc_company_stats.client_lost',

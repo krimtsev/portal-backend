@@ -70,6 +70,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('staff/total-compare', [Controllers\Statistics\StatisticsStaffController::class, 'totalCompare']);
                 Route::get('staff/services', [Controllers\Statistics\StatisticsStaffController::class, 'staffServices']);
                 Route::get('partner/income', [Controllers\Statistics\StatisticsPartnerController::class, 'income']);
+                Route::get('partner/rating', [Controllers\Statistics\StatisticsPartnerController::class, 'rating']);
             });
 
         Route::prefix('telnums')

@@ -12,6 +12,7 @@ final class StatisticsPerformanceListResource extends JsonResource
     {
         return [
             'id'                      => $this->id,
+            'row_number'              => $this->row_number,
             'name'                    => $this->name,
             'disabled'                => (bool) $this->disabled,
             'company_id'              => $this->company_id,
@@ -20,7 +21,6 @@ final class StatisticsPerformanceListResource extends JsonResource
             'income_services'         => $this->income_services,
             'income_average'          => $this->income_average,
             'income_average_services' => $this->income_average_services,
-            'fullness_percent'        => $this->fullness_percent,
         ];
     }
 }
