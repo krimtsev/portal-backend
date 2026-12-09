@@ -120,7 +120,7 @@ final class StatisticsStaffService
     private function getRatingStats(int $companyId, string $start, string $end): Collection
     {
         return YcComment::query()
-            ->where('company_id', $companyId)
+            ->where('salon_id', $companyId)
             ->where('type', 1)
             ->whereBetween('date', [$start, $end])
             ->select('staff_id')
