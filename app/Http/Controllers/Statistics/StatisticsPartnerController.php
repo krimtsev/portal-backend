@@ -29,19 +29,23 @@ final class StatisticsPartnerController extends Controller
 
         $companyId = (int) $partner->yclients_id;
 
-        $stats = Cache::remember(
-            "statistics_partner_income_{$companyId}_{$date}_{$monthsCount}_months",
-            now()->addHours(3),
-            fn () => $this->statisticsService->getMonthlyIncomeStats(
+        /*        $stats = Cache::remember(
+                    "statistics_partner_income_{$companyId}_{$date}_{$monthsCount}_months",
+                    now()->addHours(3),
+                    fn () => $this->statisticsService->getMonthlyIncomeStats(
+                        $partner,
+                        $date,
+                        $monthsCount
+                    ),
+                    StatisticsCache::YC_STATISTICS_TAG
+                );*/
+
+        return JsonResponse::Send([
+            'list' => $this->statisticsService->getMonthlyIncomeStats(
                 $partner,
                 $date,
                 $monthsCount
             ),
-            StatisticsCache::YC_STATISTICS_TAG
-        );
-
-        return JsonResponse::Send([
-            'list' => $stats,
         ]);
     }
 
@@ -51,19 +55,32 @@ final class StatisticsPartnerController extends Controller
     public function rating(StatisticsPartnerRequest $request): \Illuminate\Http\JsonResponse
     {
         $partner = Partner::findOrFail($request->input('filters.partner_id'));
-        $date    = $request->input('filters.date');
+        $date = $request->input('filters.date');
 
         $companyId = (int) $partner->yclients_id;
 
-        $rating = Cache::remember(
-            "statistics_partner_rating_{$companyId}_{$date}",
-            now()->addHours(3),
-            fn () => $this->statisticsService->getPartnerRating($partner, $date),
-            StatisticsCache::YC_STATISTICS_TAG
-        );
+        /*        $rating = Cache::remember(
+                    "statistics_partner_rating_{$companyId}_{$date}",
+                    now()->addHours(3),
+                    fn () => $this->statisticsService->getPartnerRating($partner, $date),
+                    StatisticsCache::YC_STATISTICS_TAG
+                );*/
 
         return JsonResponse::Send([
-            'data' => $rating,
+            'data' => $this->statisticsService->getPartnerRating($partner, $date),
+        ]);
+    }
+
+    /**
+     * Ключевые показатели филиала
+     */
+    public function keyIndicators(StatisticsPartnerRequest $request): \Illuminate\Http\JsonResponse
+    {
+        $partner = Partner::findOrFail($request->input('filters.partner_id'));
+        $date = $request->input('filters.date');
+
+        return JsonResponse::Send([
+            'data' => $this->statisticsService->getPartnerKeyIndicators($partner, $date),
         ]);
     }
 }

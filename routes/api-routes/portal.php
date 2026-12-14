@@ -4,8 +4,8 @@ use App\Http\Controllers;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::post('login', [Controllers\Auth\AuthController::class, 'login']);
-    Route::post('logout', [Controllers\Auth\AuthController::class, 'logout']);
+    Route::post('login', [Controllers\Auth\AuthController::class, 'login'])->name('login');
+    Route::post('logout', [Controllers\Auth\AuthController::class, 'logout'])->name('logout');
 
     Route::middleware(['auth:sanctum', 'maintenance'])->group(function () {
         Route::get('home', [Controllers\App\AppController::class, 'homeData']);
@@ -71,6 +71,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('staff/services', [Controllers\Statistics\StatisticsStaffController::class, 'staffServices']);
                 Route::get('partner/income', [Controllers\Statistics\StatisticsPartnerController::class, 'income']);
                 Route::get('partner/rating', [Controllers\Statistics\StatisticsPartnerController::class, 'rating']);
+                Route::get('partner/key-indicators', [Controllers\Statistics\StatisticsPartnerController::class, 'keyIndicators']);
             });
 
         Route::prefix('telnums')
