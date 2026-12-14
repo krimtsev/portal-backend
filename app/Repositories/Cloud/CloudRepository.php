@@ -76,7 +76,7 @@ class CloudRepository
     /**
      * Поиск файлов (с учетом вложенности папок, если папка указана)
      */
-    public function searchFiles(string $search, ?CloudFolder $folder): array
+    public function searchFiles(string $search, ?CloudFolder $folder): Collection
     {
         $query = CloudFile::select(
             'id',
@@ -223,17 +223,17 @@ class CloudRepository
     {
         if ($excludeId) {
             $sql = '
-            WITH RECURSIVE descendants AS (
-                SELECT id FROM cloud_folders WHERE id = :exclude_id
-                UNION ALL
-                SELECT f.id FROM cloud_folders f
-                INNER JOIN descendants d ON f.category_id = d.id
-            )
-            SELECT id, name
-            FROM cloud_folders
-            WHERE id NOT IN (SELECT id FROM descendants)
-            ORDER BY name
-        ';
+                WITH RECURSIVE descendants AS (
+                    SELECT id FROM cloud_folders WHERE id = :exclude_id
+                    UNION ALL
+                    SELECT f.id FROM cloud_folders f
+                    INNER JOIN descendants d ON f.category_id = d.id
+                )
+                SELECT id, name
+                FROM cloud_folders
+                WHERE id NOT IN (SELECT id FROM descendants)
+                ORDER BY name
+            ';
 
             return collect(DB::select($sql, ['exclude_id' => $excludeId]));
         }
