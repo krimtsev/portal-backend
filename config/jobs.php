@@ -28,6 +28,8 @@ return [
         'transactions'         => (bool) env('JOB_YCLIENTS_TRANSACTIONS', false),
         'salary_schemes'       => (bool) env('JOB_YCLIENTS_SALARY_SCHEMES', false),
 
+        'retention' => (bool) env('JOB_YCLIENTS_RETENTION', false),
+
         /** Deprecated */
         'company_daily_stat' => (bool) env('JOB_YCLIENTS_COMPANY_DAILY_STAT', false),
         'staff_daily_stats'  => (bool) env('JOB_YCLIENTS_STAFF_DAILY_STAT', false),

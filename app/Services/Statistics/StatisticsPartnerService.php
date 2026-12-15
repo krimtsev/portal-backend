@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Statistics;
 
+use App\Enums\Partner\PartnerTariff;
 use App\Helpers\DateHelper;
 use App\Helpers\MathHelper;
 use App\Models\Partner\Partner;
 use App\Models\User\User;
+use App\Models\Yclients\YcComment;
+use App\Models\Yclients\YcCompanyRetention;
 use App\Models\Yclients\YcCompanyStat;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -150,13 +153,29 @@ final class StatisticsPartnerService
     }
 
     /**
+     * Активные партнёры с yclients_id (без дублей по yclients_id).
+     * Если передан тариф — только партнёры с этим тарифом.
+     *
+     * @return Collection<int, Partner>
+     */
+    private function getActivePartnersWithIds(?PartnerTariff $tariff = null): Collection
+    {
+        $query = Partner::query()->withActiveYclients();
+
+        if ($tariff !== null) {
+            $query->where('tariff', $tariff->value);
+        }
+
+        return $query
+            ->get(['id', 'name', 'yclients_id'])
+            ->filter(fn (Partner $p) => (int) $p->yclients_id > 0)
+            ->unique(fn (Partner $p) => (int) $p->yclients_id)
+            ->values();
+    }
+
+    /**
      * Позиция партнёра по income_total среди активных партнёров с yclients_id
      * и окно ближайших конкурентов.
-     *
-     * ВАЖНО:
-     *  - Сравниваем только выбранный месяц (startOfMonth..endOfMonth), никаких 6 месяцев.
-     *  - Суммы конкурентов наружу НЕ отдаются — только имя, место и флаг «это я».
-     *    Абсолютная сумма возвращается только для текущего филиала.
      *
      * @return array{
      *     place: int|null,
@@ -177,7 +196,8 @@ final class StatisticsPartnerService
             return $this->emptyRating();
         }
 
-        $activePartners = $this->getActivePartnersWithIds();
+        $activePartners = $this->getActivePartnersWithIds($partner->tariff);
+
         if ($activePartners->isEmpty()) {
             return $this->emptyRating();
         }
@@ -207,21 +227,6 @@ final class StatisticsPartnerService
             'total'       => 0,
             'competitors' => [],
         ];
-    }
-
-    /**
-     * Активные партнёры с yclients_id (без дублей по yclients_id).
-     *
-     * @return Collection<int, Partner>
-     */
-    private function getActivePartnersWithIds(): Collection
-    {
-        return Partner::query()
-            ->withActiveYclients()
-            ->get(['id', 'name', 'yclients_id'])
-            ->filter(fn (Partner $p) => (int) $p->yclients_id > 0)
-            ->unique(fn (Partner $p) => (int) $p->yclients_id)
-            ->values();
     }
 
     /**
@@ -314,7 +319,8 @@ final class StatisticsPartnerService
      *
      * @return array{
      *     revenue: array{current: int, average: int, max: int},
-     *     average_check: array{current: int, average: int, max: int}
+     *     average_check: array{current: int, average: int, max: int},
+     *     retention: array{current: float, average: float, max: float}
      * }
      */
     public function getPartnerKeyIndicators(Partner $partner, string $date): array
@@ -323,13 +329,14 @@ final class StatisticsPartnerService
         $empty = [
             'revenue'       => ['current' => 0, 'average' => 0, 'max' => 0],
             'average_check' => ['current' => 0, 'average' => 0, 'max' => 0],
+            'retention'     => ['current' => 0.0, 'average' => 0.0, 'max' => 0.0],
         ];
 
         if (!$companyId) {
             return $empty;
         }
 
-        $activePartners = $this->getActivePartnersWithIds();
+        $activePartners = $this->getActivePartnersWithIds($partner->tariff);
         if ($activePartners->isEmpty()) {
             return $empty;
         }
@@ -340,7 +347,7 @@ final class StatisticsPartnerService
 
         $companyIds = $activePartners->map(fn (Partner $p) => (int) $p->yclients_id)->all();
 
-        // Получаем суммы по всем активным филиалам за выбранный месяц
+        // Выручка и средний чек по всем активным филиалам за выбранный месяц
         $stats = YcCompanyStat::query()
             ->whereIn('company_id', $companyIds)
             ->monthlyForPeriod($monthStart, $monthEnd)
@@ -358,8 +365,23 @@ final class StatisticsPartnerService
             $avgChecks[$cid] = $stat ? (float) $stat->avg_check : 0.0;
         }
 
+        // Возвращаемость (%) по всем активным филиалам за тот же месяц.
+        $retentions = YcCompanyRetention::query()
+            ->whereIn('company_id', $companyIds)
+            ->where('period_end', $monthEnd)
+            ->get(['company_id', 'retention_percent'])
+            ->keyBy('company_id');
+
+        $retentionPercents = [];
+        foreach ($companyIds as $cid) {
+            $row = $retentions->get($cid);
+            // компании без записи за месяц считаем как 0 %
+            $retentionPercents[$cid] = $row ? (float) $row->retention_percent : 0.0;
+        }
+
         $currentIncome = $incomes[$companyId] ?? 0.0;
         $currentAvgCheck = $avgChecks[$companyId] ?? 0.0;
+        $currentRetention = $retentionPercents[$companyId] ?? 0.0;
 
         $count = count($incomes);
 
@@ -374,6 +396,52 @@ final class StatisticsPartnerService
                 'average' => $count > 0 ? (int) round(array_sum($avgChecks) / $count) : 0,
                 'max'     => !empty($avgChecks) ? (int) round(max($avgChecks)) : 0,
             ],
+            'retention' => [
+                'current' => round($currentRetention, 2),
+                'average' => $count > 0
+                    ? round(array_sum($retentionPercents) / $count, 2)
+                    : 0.0,
+                'max' => !empty($retentionPercents) ? round(max($retentionPercents), 2) : 0.0,
+            ],
+        ];
+    }
+
+    /**
+     * Оценка филиала по комментариям гостей за выбранный месяц.
+     * Учитываются только комментарии к салону (type = 0).
+     *
+     * @return array{rating: float|null, comments_count: int}
+     */
+    public function getPartnerRatingForMonth(Partner $partner, string $date): array
+    {
+        $companyId = (int) $partner->yclients_id;
+
+        if (!$companyId) {
+            return [
+                'rating'         => null,
+                'comments_count' => 0,
+            ];
+        }
+
+        $referenceDate = DateHelper::parseMonthWithoutShift($date);
+
+        $result = YcComment::query()
+            ->where('company_id', $companyId)
+            ->where('type', 0)
+            ->whereBetween('date', [
+                $referenceDate->copy()->startOfMonth()->startOfDay(),
+                $referenceDate->copy()->endOfMonth()->endOfDay(),
+            ])
+            ->selectRaw('AVG(rating) as avg_rating, COUNT(*) as comments_count')
+            ->first();
+
+        $count = (int) ($result->comments_count ?? 0);
+
+        return [
+            'rating' => $count > 0 && $result->avg_rating !== null
+                ? round((float) $result->avg_rating, 2)
+                : null,
+            'comments_count' => $count,
         ];
     }
 }

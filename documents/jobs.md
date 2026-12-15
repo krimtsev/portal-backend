@@ -95,6 +95,16 @@ php artisan yclients:sync-salary-schemes
 > --company_id= : Конкретный ID компании из YClients (yclients_id)
 > --silent : Не отправлять уведомления
 
+
+### Подсчет возвращаемости по филиалам и сотрудникам списка расчета из локальных данных yc_records
+```
+php artisan yclients:compute-retention
+```
+
+ключи
+> --month= : Полный месяц в формате YYYY-MM
+> --company_id= : Конкретный ID компании из YClients (yclients_id)
+
 ### Синхронизация черных списков телефонных номеров c Mango API
 ```
 php artisan mango:sync-blacklist

@@ -9,22 +9,22 @@ use App\Models\Yclients\YcComment;
 use App\Models\Yclients\YcRecord;
 use App\Models\Yclients\YcStaffStat;
 use App\Models\Yclients\YcTransaction;
+use App\Services\Yclients\YcRetentionService;
 use Carbon\Carbon;
 use DB;
 use Illuminate\Support\Collection;
 
 final class StatisticsStaffService
 {
+    public function __construct(
+        private YcRetentionService $retention,
+    ) {}
+
     public function getMonthlyStats(Partner $partner, string $date): Collection
     {
         $monthInput = Carbon::parse($date);
         $startDateTime = $monthInput->copy()->startOfMonth()->startOfDay()->format('Y-m-d H:i:s');
         $endDateTime = $monthInput->copy()->endOfMonth()->endOfDay()->format('Y-m-d H:i:s');
-
-        $currentPeriod = $monthInput->copy()->startOfMonth()->startOfDay()->subMonths(2)->startOfDay();
-        $currentPeriodStart = $monthInput->copy()->startOfMonth()->subMonths(2)->startOfDay()->format('Y-m-d H:i:s');
-        $pastPeriodEnd = $currentPeriod->copy()->subDay()->endOfDay()->format('Y-m-d H:i:s');
-        $pastPeriodStart = $currentPeriod->copy()->subDays(60)->startOfDay()->format('Y-m-d H:i:s');
 
         $companyId = (int) $partner->yclients_id;
 
@@ -35,16 +35,15 @@ final class StatisticsStaffService
 
         $workDaysStats = $this->getWorkDaysStats($companyId, $startDateTime, $endDateTime);
 
-        $pastClients = $this->getClientsByPeriod($companyId, $pastPeriodStart, $pastPeriodEnd);
-        $currentClients = $this->getClientsByPeriod($companyId, $currentPeriodStart, $endDateTime);
+        $endDate = $monthInput->copy()->endOfMonth()->format('Y-m-d');
+        $staffRetention = $this->retention->getStaffForPeriod($companyId, $endDate);
 
         return $staffList->map(callback: function ($staff) use (
             $ratingStats,
             $recordStats,
             $staffTransactions,
             $workDaysStats,
-            $pastClients,
-            $currentClients,
+            $staffRetention,
         ) {
             $staffId = $staff->staff_id;
 
@@ -55,12 +54,7 @@ final class StatisticsStaffService
 
             $staff->work_days = $workDaysStats->get($staffId);
 
-            $staffPast = $pastClients->get($staffId, collect());
-            $staffCurrent = $currentClients->get($staffId, collect());
-
-            $staff->retention_percent = $staffPast->isNotEmpty()
-                ? round(($staffCurrent->intersect($staffPast)->count() / $staffPast->count()) * 100, 2)
-                : 0;
+            $staff->retention_percent = $staffRetention->get($staffId, 0.00);
 
             return $staff;
         });
@@ -185,19 +179,6 @@ final class StatisticsStaffService
             ->groupByRaw('COALESCE(st.master_id, t.master_id, r.staff_id)')
             ->get()
             ->keyBy('master_id');
-    }
-
-    private function getClientsByPeriod(int $companyId, string $start, string $end): Collection
-    {
-        return DB::table('yc_records')
-            ->where('company_id', $companyId)
-            ->whereBetween('datetime', [$start, $end])
-            ->where('attendance', 1)
-            ->whereNotNull('client_id')
-            ->select('staff_id', 'client_id')
-            ->get()
-            ->groupBy('staff_id')
-            ->map(fn ($records) => $records->pluck('client_id')->unique());
     }
 
     /**

@@ -67,15 +67,6 @@ final class YcCompanyStat extends Model
         ];
     }
 
-    /**
-     * Локальный Scope для фильтрации по периоду.
-     * YcCompanyDailyStat::forPeriod($start, $end)->get()
-     */
-    // public function scopeForPeriod(Builder $query, string $startDate, string $endDate): Builder
-    // {
-    //     return $query->whereBetween('date', [$startDate, $endDate]);
-    // }
-
     public function scopeDailyForPeriod(Builder $query, string $startDate, string $endDate): Builder
     {
         return $query->whereBetween('start_date', [$startDate, $endDate])

@@ -9,12 +9,17 @@ use App\Models\Yclients\YcComment;
 use App\Models\Yclients\YcCompanyStat;
 use App\Models\Yclients\YcRecord;
 use App\Models\Yclients\YcTransaction;
+use App\Services\Yclients\YcRetentionService;
 use Carbon\Carbon;
 use DB;
 use Illuminate\Support\Collection;
 
 final class StatisticsStaffTotalService
 {
+    public function __construct(
+        private YcRetentionService $retention,
+    ) {}
+
     /**
      * @return array<string, mixed> Возвращаем массив со строгим набором ключей
      */
@@ -34,17 +39,7 @@ final class StatisticsStaffTotalService
         $startDateTime = $monthInput->copy()->startOfMonth()->startOfDay()->format('Y-m-d H:i:s');
         $endDateTime = $monthInput->copy()->endOfMonth()->endOfDay()->format('Y-m-d H:i:s');
 
-        $currentPeriod = $monthInput->copy()->startOfMonth()->startOfDay()->subMonths(2)->startOfDay();
-        $currentPeriodStart = $monthInput->copy()->startOfMonth()->subMonths(2)->startOfDay()->format('Y-m-d H:i:s');
-        $pastPeriodEnd = $currentPeriod->copy()->subDay()->endOfDay()->format('Y-m-d H:i:s');
-        $pastPeriodStart = $currentPeriod->copy()->subDays(60)->startOfDay()->format('Y-m-d H:i:s');
-
-        $companyPastClients = $this->getCompanyClientsByPeriod($companyId, $pastPeriodStart, $pastPeriodEnd);
-        $companyCurrentClients = $this->getCompanyClientsByPeriod($companyId, $currentPeriodStart, $endDateTime);
-
-        $retentionPercent = $companyPastClients->isNotEmpty()
-            ? round(($companyCurrentClients->intersect($companyPastClients)->count() / $companyPastClients->count()) * 100, 2)
-            : 0.00;
+        $retentionPercent = $this->retention->getForPeriod($companyId, $endDate) ?? 0.00;
 
         $transactions = $this->getTransactionStats($companyId, $startDateTime, $endDateTime);
         $transactionSales = $transactions ? (float) $transactions->transaction_sales : 0.00;

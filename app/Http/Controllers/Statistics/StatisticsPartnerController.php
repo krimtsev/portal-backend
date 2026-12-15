@@ -79,8 +79,11 @@ final class StatisticsPartnerController extends Controller
         $partner = Partner::findOrFail($request->input('filters.partner_id'));
         $date = $request->input('filters.date');
 
+        $keyIndicators = $this->statisticsService->getPartnerKeyIndicators($partner, $date);
+        $keyIndicators['rating'] = $this->statisticsService->getPartnerRatingForMonth($partner, $date);
+
         return JsonResponse::Send([
-            'data' => $this->statisticsService->getPartnerKeyIndicators($partner, $date),
+            'data' => $keyIndicators,
         ]);
     }
 }
