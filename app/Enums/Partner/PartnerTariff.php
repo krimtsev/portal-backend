@@ -15,4 +15,17 @@ enum PartnerTariff: string
     {
         return self::Standard;
     }
+
+    public function searchGroup(): array
+    {
+        return match ($this) {
+            self::Standard,
+            self::Basic => [
+                self::Standard->value,
+                self::Basic->value
+            ],
+            self::Regions,
+            self::Prime => [$this->value],
+        };
+    }
 }

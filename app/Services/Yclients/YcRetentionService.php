@@ -41,7 +41,7 @@ final readonly class YcRetentionService
                     $periodEnd->format('Y-m-d H:i:s'),
                 ]);
             })
-            ->get(['client_id', 'datetime', 'staff_id']);   // ← добавили staff_id
+            ->get(['client_id', 'datetime', 'staff_id']);
 
         // Филиал
         $past = [];

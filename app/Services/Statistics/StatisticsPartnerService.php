@@ -163,7 +163,7 @@ final class StatisticsPartnerService
         $query = Partner::query()->withActiveYclients();
 
         if ($tariff !== null) {
-            $query->where('tariff', $tariff->value);
+            $query->whereIn('tariff', $tariff->searchGroup());
         }
 
         return $query
