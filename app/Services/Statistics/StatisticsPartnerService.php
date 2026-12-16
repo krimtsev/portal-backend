@@ -414,34 +414,57 @@ final class StatisticsPartnerService
      */
     public function getPartnerRatingForMonth(Partner $partner, string $date): array
     {
+        $result = [
+            'company'   => [
+                'rating' => null,
+                'comments_count' => 0
+            ],
+            'employees' => [
+                'rating' => null,
+                'comments_count' => 0
+            ],
+        ];
+
         $companyId = (int) $partner->yclients_id;
 
         if (!$companyId) {
-            return [
-                'rating'         => null,
-                'comments_count' => 0,
-            ];
+            return $result;
         }
 
         $referenceDate = DateHelper::parseMonthWithoutShift($date);
 
-        $result = YcComment::query()
+        $rows = YcComment::query()
             ->where('company_id', $companyId)
-            ->where('type', 0)
+            ->whereIn('type', [0, 1])
             ->whereBetween('date', [
                 $referenceDate->copy()->startOfMonth()->startOfDay(),
                 $referenceDate->copy()->endOfMonth()->endOfDay(),
             ])
-            ->selectRaw('AVG(rating) as avg_rating, COUNT(*) as comments_count')
-            ->first();
+            ->selectRaw('type, AVG(rating) as avg_rating, COUNT(*) as comments_count')
+            ->groupBy('type')
+            ->get();
 
-        $count = (int) ($result->comments_count ?? 0);
+        foreach ($rows as $row) {
+            $key = match ((int) $row->type) {
+                0 => 'company',
+                1 => 'staff',
+                default => null,
+            };
 
-        return [
-            'rating' => $count > 0 && $result->avg_rating !== null
-                ? round((float) $result->avg_rating, 2)
-                : null,
-            'comments_count' => $count,
-        ];
+            if ($key === null) {
+                continue;
+            }
+
+            $count = (int) ($row->comments_count ?? 0);
+
+            $result[$key] = [
+                'rating'         => $count > 0 && $row->avg_rating !== null
+                    ? round((float) $row->avg_rating, 2)
+                    : null,
+                'comments_count' => $count,
+            ];
+        }
+
+        return $result;
     }
 }
