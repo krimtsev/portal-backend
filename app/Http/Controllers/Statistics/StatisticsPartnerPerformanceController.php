@@ -11,17 +11,23 @@ use App\Http\Resources\Statistics\StatisticsPerformanceListResource;
 use App\Models\Partner\Partner;
 use App\Responses\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 final class StatisticsPartnerPerformanceController extends Controller
 {
     public function list(Request $request): \Illuminate\Http\JsonResponse
     {
         $date = $request->input('filters.date');
+        $retentionPeriodEnd = Carbon::parse($date)->endOfMonth()->toDateString();
 
         $query = Partner::query()
             ->leftJoin('yc_company_stats', function ($join) use ($date) {
                 $join->on('partners.yclients_id', '=', 'yc_company_stats.company_id')
                     ->where('yc_company_stats.start_date', '=', $date);
+            })
+            ->leftJoin('yc_company_retention', function ($join) use ($retentionPeriodEnd) {
+                $join->on('partners.yclients_id', '=', 'yc_company_retention.company_id')
+                    ->where('yc_company_retention.period_end', '=', $retentionPeriodEnd);
             })
             ->select([
                 'partners.id',
@@ -34,6 +40,8 @@ final class StatisticsPartnerPerformanceController extends Controller
                 'yc_company_stats.income_services',
                 'yc_company_stats.income_average',
                 'yc_company_stats.income_average_services',
+
+                'yc_company_retention.retention_percent',
             ]);
 
         $result = Pagination::paginate(
@@ -47,6 +55,7 @@ final class StatisticsPartnerPerformanceController extends Controller
                 'income_services',
                 'income_average',
                 'income_average_services',
+                'retention_percent',
             ],
             [
                 'disabled',
@@ -68,11 +77,16 @@ final class StatisticsPartnerPerformanceController extends Controller
     public function export(Request $request): array
     {
         $date = $request->input('filters.date');
+        $retentionPeriodEnd = Carbon::parse($date)->endOfMonth()->toDateString();
 
         $partnerPerformance = Partner::query()
             ->leftJoin('yc_company_stats', function ($join) use ($date) {
                 $join->on('partners.yclients_id', '=', 'yc_company_stats.company_id')
                     ->where('yc_company_stats.start_date', '=', $date);
+            })
+            ->leftJoin('yc_company_retention', function ($join) use ($retentionPeriodEnd) {
+                $join->on('partners.yclients_id', '=', 'yc_company_retention.company_id')
+                    ->where('yc_company_retention.period_end', '=', $retentionPeriodEnd);
             })
             ->select([
                 'partners.id',
@@ -88,6 +102,8 @@ final class StatisticsPartnerPerformanceController extends Controller
                 'yc_company_stats.client_new',
                 'yc_company_stats.client_return',
                 'yc_company_stats.client_lost',
+
+                'yc_company_retention.retention_percent',
             ])
             ->orderByDesc('yc_company_stats.income_total')
             ->orderBy('partners.name')

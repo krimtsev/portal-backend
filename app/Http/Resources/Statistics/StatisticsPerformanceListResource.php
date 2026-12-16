@@ -21,6 +21,7 @@ final class StatisticsPerformanceListResource extends JsonResource
             'income_services'         => $this->income_services,
             'income_average'          => $this->income_average,
             'income_average_services' => $this->income_average_services,
+            'retention_percent'       => $this->retention_percent,
         ];
     }
 }

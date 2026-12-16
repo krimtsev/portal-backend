@@ -20,6 +20,7 @@ final class StatisticsPerformanceExportResource extends JsonResource
             'income_services'         => $this->income_services ?? 0.00,
             'income_average'          => $this->income_average ?? 0.00,
             'income_average_services' => $this->income_average_services ?? 0.00,
+            'retention_percent'       => $this->retention_percent ?? 0.00,
             'client_new'              => (int) $this->client_new,
             'client_return'           => (int) $this->client_return,
             'client_lost'             => (int) $this->client_lost,
