@@ -1,14 +1,25 @@
 # Задачи
 
-### Обновление сертификатов из Google Sheets
+## YClients
+
+### Глобальный запуск задач синхронизации YClients
 ```
-php artisan certificates:sync
+php artisan yclients:sync-all
+```
+
+Запускает задачи в обработку
+```
+yclients:sync-staff-work-days
+yclients:sync-comments
+yclients:sync-records
+yclients:sync-transactions
+yclients:sync-storage-transactions
 ```
 
 ключи
-> --now : Запустить синхронизацию минуя очередь
-
-## YClients
+> --date= : Конкретный день в формате YYYY-MM-DD  
+> --month= : Полный месяц в формате YYYY-MM  
+> --company_id= : Конкретный ID компании из YClients (yclients_id)
 
 ### Синхронизация комментариев
 ```
@@ -38,7 +49,7 @@ php artisan yclients:sync-storage-transactions
 ключи
 > --date= : Конкретный день в формате YYYY-MM-DD  
 > --month= : Полный месяц в формате YYYY-MM  
-> --company_id= : Конкретный ID компании из YClients (yclients_id) 
+> --company_id= : Конкретный ID компании из YClients (yclients_id)
 
 ### Синхронизация транзакций компании
 ```
@@ -73,7 +84,7 @@ php artisan yclients:sync-company-staff
 php artisan yclients:sync-company-month-stats
 ```
 
-ключи  
+ключи
 > --month= : Полный месяц в формате YYYY-MM  
 > --company_id= : Конкретный ID компании из YClients (yclients_id)
 
@@ -104,27 +115,3 @@ php artisan yclients:compute-retention
 ключи
 > --month= : Полный месяц в формате YYYY-MM
 > --company_id= : Конкретный ID компании из YClients (yclients_id)
-
-### Синхронизация черных списков телефонных номеров c Mango API
-```
-php artisan mango:sync-blacklist
-```
-
-ключи
-> --now : Запустить синхронизацию минуя очередь  
-
-### Синхронизация списка входящих звонков c Mango API за сутки
-```
-php artisan mango:sync-daily-calls
-```
-
-ключи
-> --date= : Конкретный день в формате YYYY-MM-DD  
-
-### Синхронизация списка входящих звонков c Mango API за N (30) минут
-```
-php artisan mango:sync-recent-calls
-```
-
-ключи
-> --silent : Не отправлять уведомления

@@ -59,6 +59,7 @@ final class StatisticsPartnerPerformanceController extends Controller
             ],
             [
                 'disabled',
+                'tariff',
             ],
             tieBreaker: 'partners.name'
         );
