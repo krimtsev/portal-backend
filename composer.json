@@ -8,12 +8,12 @@
     "require": {
         "php": "^8.2",
         "google/apiclient": "^2.19.3",
-        "laravel/framework": "^12.53",
-        "laravel/horizon": "^5.50",
-        "laravel/sanctum": "^4.3.1",
+        "laravel/framework": "^12.78.0",
+        "laravel/horizon": "^5.52",
+        "laravel/sanctum": "^4.5.0",
         "laravel/tinker": "^2.11.1",
-        "phpoffice/phpspreadsheet": "^5.9",
-        "predis/predis": "^3.4.1"
+        "phpoffice/phpspreadsheet": "^5.14.0",
+        "predis/predis": "^3.8.2"
     },
     "require-dev": {
         "captainhook/captainhook": "^5.29",
