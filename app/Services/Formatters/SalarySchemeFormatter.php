@@ -20,13 +20,13 @@ final class SalarySchemeFormatter
             icon: '🟢',
             header: __('reports.salary_scheme.added_header'),
             branchName: $branchName,
-            schemeTitleLine: __('reports.salary_scheme.title', ['title' => "<b>{$schemeTitle}</b>"]),
+            schemeTitleLine: __('reports.salary_scheme.title', ['title' => '<b>' . e($schemeTitle) . '</b>']),
             lines: array_map(
-                fn (array $item) => "{$item['label']}: <b>{$item['value']}</b>",
+                fn (array $item) => e($item['label']) . ': <b>' . e($item['value']) . '</b>',
                 $items,
             ),
             companyId: $companyId,
-            salaryId: $salaryId
+            salaryId: $salaryId,
         );
     }
 
@@ -45,13 +45,13 @@ final class SalarySchemeFormatter
     ): string {
         $schemeTitleLine = $oldTitle !== $newTitle
             ? __('reports.salary_scheme.title_changed', [
-                'old' => $oldTitle,
-                'new' => "<b>{$newTitle}</b>",
+                'old' => e($oldTitle),
+                'new' => '<b>' . e($newTitle) . '</b>',
             ])
-            : __('reports.salary_scheme.title', ['title' => "<b>{$newTitle}</b>"]);
+            : __('reports.salary_scheme.title', ['title' => '<b>' . e($newTitle) . '</b>']);
 
         $lines = array_map(
-            fn (array $item) => "{$item['label']}: {$item['old']} ➔ <b>{$item['new']}</b>",
+            fn (array $item) => e($item['label']) . ': ' . e($item['old']) . ' ➔ <b>' . e($item['new']) . '</b>',
             $items,
         );
 
@@ -87,9 +87,9 @@ final class SalarySchemeFormatter
             icon: '🔴',
             header: __('reports.salary_scheme.deleted_header'),
             branchName: $branchName,
-            schemeTitleLine: __('reports.salary_scheme.title', ['title' => $schemeTitle]),
+            schemeTitleLine: __('reports.salary_scheme.title', ['title' => e($schemeTitle)]),
             lines: array_map(
-                fn (array $item) => "{$item['label']}: {$item['value']}",
+                fn (array $item) => e($item['label']) . ': ' . e($item['value']),
                 $items,
             ),
             companyId: $companyId,
@@ -100,7 +100,7 @@ final class SalarySchemeFormatter
     {
         return implode("\n", [
             __('reports.salary_scheme.no_active_schemes', [
-                'branch' => "<b>{$branchName}</b>",
+                'branch' => '<b>' . e($branchName) . '</b>',
             ]),
             '',
             __('reports.salary_scheme.link', [
@@ -124,7 +124,7 @@ final class SalarySchemeFormatter
         $head = [
             "{$icon} {$header}",
             '',
-            __('reports.salary_scheme.branch', ['branch' => "<b>{$branchName}</b>"]),
+            __('reports.salary_scheme.branch', ['branch' => '<b>' . e($branchName) . '</b>']),
             $schemeTitleLine,
         ];
 
