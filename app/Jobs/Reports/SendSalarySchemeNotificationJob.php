@@ -75,6 +75,7 @@ final class SendSalarySchemeNotificationJob implements ShouldQueue
                 'company_id' => $this->companyId,
                 'salary_id'  => $this->salaryId,
                 'error'      => $exception->getMessage(),
+                'message'    => $this->message,
             ]
         );
     }
