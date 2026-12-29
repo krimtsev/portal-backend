@@ -15,6 +15,7 @@ enum TicketType: string
     case Makeup = 'makeup';
     case Podiatrist = 'podiatrist';
     case CareerLadder = 'careerLadder';
+    case Refund = 'refund';
 
     public static function default(): self
     {

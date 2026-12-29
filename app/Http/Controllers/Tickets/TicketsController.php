@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Tickets;
 
 use App\Enums\Ticket\TicketState;
+use App\Enums\Ticket\TicketType;
 use App\Helpers\Pagination\Pagination;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ticket\TicketCreateRequest;
+use App\Http\Requests\Ticket\TicketExternalCreateRequest;
 use App\Http\Requests\Ticket\TicketUpdateMessageRequest;
 use App\Http\Requests\Ticket\TicketUpdateRequest;
 use App\Http\Resources\Ticket\TicketExportResource;
@@ -217,9 +219,61 @@ final class TicketsController extends Controller
             }
         }
 
-        $this->sendTicketNotification($ticket, new TicketCreatedNotification($ticket, $ticketMessage));
+        $this->sendTicketNotification(
+            $ticket,
+            new TicketCreatedNotification($ticket, $ticketMessage)
+        );
 
         return JsonResponse::Created();
+    }
+
+    /**
+     * Создать заявление из внешнего сервиса
+     * Пользователь берётся из запроса
+     */
+    public function createExternal(TicketExternalCreateRequest $request): \Illuminate\Http\JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $data = $request->validated();
+        $partnerId = (int) ($data['partner_id'] ?? $user->partner_id);
+
+        if (!in_array($partnerId, $user->allowedPartnerIds(), true)) {
+            return JsonResponse::Forbidden();
+        }
+
+        [$ticket, $ticketMessage] = DB::transaction(function () use ($data, $user, $partnerId) {
+            $ticket = Ticket::create([
+                'title'         => "Заявка на возврат средств",
+                'attributes'    => $this->prepareAttributes($data),
+                'type'          => TicketType::Refund->value,
+                'department_id' => $data['department_id'],
+                'partner_id'    => $partnerId,
+                'user_id'       => $user->id,
+                'state'         => TicketState::New,
+            ]);
+
+            $ticketMessage = TicketMessage::create([
+                'ticket_id' => $ticket->id,
+                'user_id'   => $user->id,
+                'text'      => $this->normalizeMessage($data['message']),
+            ]);
+
+            return [$ticket, $ticketMessage];
+        });
+
+        if ($request->hasFile('files')) {
+            foreach ($request->file('files') as $file) {
+                TicketsFilesController::add($ticket->id, $ticketMessage->id, $file);
+            }
+        }
+
+        $this->sendTicketNotification(
+            $ticket,
+            new TicketCreatedNotification($ticket, $ticketMessage)
+        );
+
+        return JsonResponse::Created(['id' => $ticket->id]);
     }
 
     /**
@@ -398,10 +452,10 @@ final class TicketsController extends Controller
     private function canEdit(Ticket $ticket): bool
     {
         return !in_array($ticket->state, [
-            TicketState::Success->value,
-            TicketState::Closed->value,
-            TicketState::Cancel->value,
-        ]);
+            TicketState::Success,
+            TicketState::Closed,
+            TicketState::Cancel,
+        ], true);
     }
 
     public function export(): array

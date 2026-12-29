@@ -130,13 +130,6 @@ Schedule::command('yclients:compute-retention')
     ->monthlyOn(1, '11:00');
 
 /**
- * Удаляем задачи, которые зависли старшее 30 дней
- */
-Schedule::command('queue:prune-batches --hours=720')
-    ->timezone('Europe/Moscow')
-    ->dailyAt('11:00');
-
-/**
  * Уведомление партнеров про видео отчеты (только по понедельникам)
  */
 Schedule::command('reports:send-video-reminders')
@@ -166,9 +159,4 @@ Schedule::command('report:send-daily-missed-calls')
     ->timezone('Europe/Moscow')
     ->dailyAt('22:00');
 
-/**
- * Удаляем старые файлы добавленные в Рассылке сообщений
- */
-Schedule::command('clear:broadcasts --days=120')
-    ->timezone('Europe/Moscow')
-    ->monthly();
+require __DIR__ . '/console-routes/prune.php';

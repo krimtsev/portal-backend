@@ -7,4 +7,5 @@ return [
     'blocked' => 'Your account has been blocked.',
     'invalid_key' => 'Invalid or missing API key',
     'logout' => 'Logged out',
+    'session_invalid' => 'Session is invalid or expired',
 ];

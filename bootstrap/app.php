@@ -5,11 +5,13 @@ use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\DashboardContext;
 use App\Http\Middleware\EnsureDashboardAccess;
 use App\Http\Middleware\EnsureDashboardSection;
+use App\Http\Middleware\ExternalUserAuth;
 use App\Http\Middleware\TokenAuth;
 use App\Responses\JsonResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -23,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         $middleware->alias([
             'token.auth'        => TokenAuth::class,
+            'external.user'     => ExternalUserAuth::class,
             'role'              => CheckRole::class,
             'dashboard.access'  => EnsureDashboardAccess::class,
             'dashboard.section' => EnsureDashboardSection::class,
@@ -31,6 +34,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Внешний сервис получает JSON даже без заголовка Accept
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/external/*') || $request->expectsJson()
+        );
+
         $exceptions->render(function (HttpException $e) {
             if ($e->getStatusCode() === 503) {
                 return JsonResponse::Maintenance();
