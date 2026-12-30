@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Tickets;
 
+use App\Enums\Ticket\TicketSource;
 use App\Enums\Ticket\TicketState;
-use App\Enums\Ticket\TicketType;
+use App\Helpers\MessageHelper;
 use App\Helpers\Pagination\Pagination;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ticket\TicketCreateRequest;
-use App\Http\Requests\Ticket\TicketExternalCreateRequest;
 use App\Http\Requests\Ticket\TicketUpdateMessageRequest;
 use App\Http\Requests\Ticket\TicketUpdateRequest;
 use App\Http\Resources\Ticket\TicketExportResource;
@@ -54,6 +54,10 @@ final class TicketsController extends Controller
 
     private function ticketAccess(Ticket $ticket): bool
     {
+        if (!$ticket->isVisibleFor(Auth::user())) {
+            return false;
+        }
+
         if (!$this->isDashboard()) {
             if (!in_array($ticket->partner_id, $this->getPartnerIds())) {
                 return false;
@@ -128,7 +132,7 @@ final class TicketsController extends Controller
      */
     public function list(Request $request): \Illuminate\Http\JsonResponse
     {
-        $query = Ticket::query();
+        $query = Ticket::query()->visibleFor(Auth::user());
 
         if (!$this->isDashboard()) {
             $allowedIds = $this->getPartnerIds();
@@ -194,6 +198,7 @@ final class TicketsController extends Controller
                 'title'         => $data['title'],
                 'attributes'    => $attributes,
                 'type'          => $data['type'],
+                'source'        => TicketSource::Portal,
                 'department_id' => $data['department_id'],
                 'partner_id'    => $data['partner_id'],
                 'user_id'       => $userId,
@@ -205,7 +210,7 @@ final class TicketsController extends Controller
             $ticketMessagePayload = [
                 'ticket_id' => $ticket->id,
                 'user_id'   => $userId,
-                'text'      => $this->normalizeMessage($data['message']),
+                'text'      => MessageHelper::normalize($data['message']),
             ];
 
             $ticketMessage = TicketMessage::create($ticketMessagePayload);
@@ -225,55 +230,6 @@ final class TicketsController extends Controller
         );
 
         return JsonResponse::Created();
-    }
-
-    /**
-     * Создать заявление из внешнего сервиса
-     * Пользователь берётся из запроса
-     */
-    public function createExternal(TicketExternalCreateRequest $request): \Illuminate\Http\JsonResponse
-    {
-        /** @var User $user */
-        $user = $request->user();
-        $data = $request->validated();
-        $partnerId = (int) ($data['partner_id'] ?? $user->partner_id);
-
-        if (!in_array($partnerId, $user->allowedPartnerIds(), true)) {
-            return JsonResponse::Forbidden();
-        }
-
-        [$ticket, $ticketMessage] = DB::transaction(function () use ($data, $user, $partnerId) {
-            $ticket = Ticket::create([
-                'title'         => "Заявка на возврат средств",
-                'attributes'    => $this->prepareAttributes($data),
-                'type'          => TicketType::Refund->value,
-                'department_id' => $data['department_id'],
-                'partner_id'    => $partnerId,
-                'user_id'       => $user->id,
-                'state'         => TicketState::New,
-            ]);
-
-            $ticketMessage = TicketMessage::create([
-                'ticket_id' => $ticket->id,
-                'user_id'   => $user->id,
-                'text'      => $this->normalizeMessage($data['message']),
-            ]);
-
-            return [$ticket, $ticketMessage];
-        });
-
-        if ($request->hasFile('files')) {
-            foreach ($request->file('files') as $file) {
-                TicketsFilesController::add($ticket->id, $ticketMessage->id, $file);
-            }
-        }
-
-        $this->sendTicketNotification(
-            $ticket,
-            new TicketCreatedNotification($ticket, $ticketMessage)
-        );
-
-        return JsonResponse::Created(['id' => $ticket->id]);
     }
 
     /**
@@ -300,7 +256,7 @@ final class TicketsController extends Controller
             $ticket->update([
                 'title'         => $data['title'],
                 'department_id' => $data['department_id'],
-                'partner_id'    => $data['partner_id'],
+                'partner_id'    => $ticket->isExternal() ? null : $data['partner_id'],
                 'state'         => $data['state'],
             ]);
 
@@ -308,7 +264,7 @@ final class TicketsController extends Controller
                 $ticketMessagePayload = [
                     'ticket_id' => $ticket->id,
                     'user_id'   => $userId,
-                    'text'      => $this->normalizeMessage($data['message']),
+                    'text'      => MessageHelper::normalize($data['message']),
                 ];
 
                 $ticketMessage = TicketMessage::create($ticketMessagePayload);
@@ -361,7 +317,7 @@ final class TicketsController extends Controller
         $ticketMessage = TicketMessage::create([
             'ticket_id' => $ticket->id,
             'user_id'   => Auth::id(),
-            'text'      => $this->normalizeMessage($data['message']),
+            'text'      => MessageHelper::normalize($data['message']),
         ]);
 
         if ($request->hasFile('files')) {
@@ -427,28 +383,6 @@ final class TicketsController extends Controller
         return empty($filtered) ? null : $filtered;
     }
 
-    private function normalizeMessage(?string $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        // Преобразуем любые переносы в единые \n
-        $value = str_replace(["\r\n", "\r"], "\n", $value);
-
-        // Убираем пробелы в начале каждой строки
-        $value = preg_replace('/^[ \t]+/m', '', $value);
-
-        // Схлопываем 3 и более переносов в два
-        $value = preg_replace("/\n{3,}/", "\n\n", $value);
-
-        // Схлопываем несколько пробелов подряд в один
-        $value = preg_replace('/[ \t]{2,}/', ' ', $value);
-
-        // Обрезаем пробелы и переносы в начале и конце всего текста
-        return trim($value);
-    }
-
     private function canEdit(Ticket $ticket): bool
     {
         return !in_array($ticket->state, [
@@ -461,6 +395,7 @@ final class TicketsController extends Controller
     public function export(): array
     {
         $tickets = Ticket::query()
+            ->visibleFor(Auth::user())
             ->select(
                 'id',
                 'title',

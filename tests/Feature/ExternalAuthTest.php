@@ -5,26 +5,18 @@ namespace Tests\Feature;
 use App\Models\Partner\Partner;
 use App\Models\User\ExternalAccessToken;
 use App\Models\User\User;
-use App\Notifications\Ticket\TicketCreatedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
-final class ExternalApiTest extends TestCase
+final class ExternalAuthTest extends TestCase
 {
     use RefreshDatabase;
 
     private User $user;
 
     private Partner $partner;
-
-    private Partner $groupPartner;
-
-    private Partner $foreignPartner;
 
     protected function setUp(): void
     {
@@ -35,15 +27,11 @@ final class ExternalApiTest extends TestCase
             'partner-token' => ['portal' => 'partner', 'abilities' => ['partner.read']],
         ]]);
 
-        Storage::fake();
-        Storage::fake('tickets');
-        Notification::fake();
-
         $groupId = DB::table('partner_groups')->insertGetId(['title' => 'Группа']);
 
         $this->partner = Partner::create(['name' => 'Филиал 1', 'group_id' => $groupId, 'disabled' => false]);
-        $this->groupPartner = Partner::create(['name' => 'Филиал 2', 'group_id' => $groupId, 'disabled' => false]);
-        $this->foreignPartner = Partner::create(['name' => 'Чужой филиал', 'disabled' => false]);
+        Partner::create(['name' => 'Филиал 2', 'group_id' => $groupId, 'disabled' => false]);
+        Partner::create(['name' => 'Чужой филиал', 'disabled' => false]);
 
         $this->user = User::create([
             'name'       => 'Иван',
@@ -130,49 +118,13 @@ final class ExternalApiTest extends TestCase
         $this->assertDatabaseCount('external_access_tokens', 0);
     }
 
-    public function test_ticket_is_created_for_own_partner(): void
-    {
-        $token = $this->login()->json('token');
-
-        $response = $this->post('/api/external/v1/tickets', $this->ticket([
-            'files' => [UploadedFile::fake()->create('doc.pdf', 100, 'application/pdf')],
-        ]), $this->headers($token))->assertCreated();
-
-        $this->assertDatabaseHas('tickets', [
-            'id'         => $response->json('id'),
-            'user_id'    => $this->user->id,
-            'partner_id' => $this->partner->id,
-        ]);
-        $this->assertDatabaseCount('tickets_files', 1);
-        Notification::assertSentTo($this->user, TicketCreatedNotification::class);
-
-        $this->postJson('/api/external/v1/tickets', $this->ticket(['partner_id' => $this->groupPartner->id]), $this->headers($token))
-            ->assertCreated();
-    }
-
-    public function test_ticket_is_rejected(): void
-    {
-        $token = $this->login()->json('token');
-
-        $this->postJson('/api/external/v1/tickets', $this->ticket(['partner_id' => $this->foreignPartner->id]), $this->headers($token))
-            ->assertForbidden();
-
-        $this->post('/api/external/v1/tickets', ['title' => 'Тема'], $this->headers($token))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['message', 'department_id', 'type']);
-
-        $this->postJson('/api/external/v1/tickets', $this->ticket(), $this->headers())->assertUnauthorized();
-
-        $this->assertDatabaseCount('tickets', 0);
-    }
-
     public function test_external_token_does_not_open_portal(): void
     {
         $token = $this->login()->json('token');
 
         $this->getJson('/api/v1/user-data', ['Authorization' => "Bearer {$token}"])->assertUnauthorized();
         $this->getJson('/api/v1/user-data', $this->headers($token))->assertUnauthorized();
-        $this->postJson('/api/v1/tickets/ticket', $this->ticket(), $this->headers($token))->assertUnauthorized();
+        $this->postJson('/api/v1/tickets/ticket', ['title' => 'Тема'], $this->headers($token))->assertUnauthorized();
         $this->assertGuest('web');
     }
 
@@ -187,15 +139,5 @@ final class ExternalApiTest extends TestCase
             'Authorization' => 'Bearer service-token',
             'X-User-Token'  => $userToken,
         ]);
-    }
-
-    private function ticket(array $overrides = []): array
-    {
-        return array_merge([
-            'title'         => 'Тема',
-            'message'       => 'Текст заявки',
-            'department_id' => 1,
-            'type'          => 'general',
-        ], $overrides);
     }
 }

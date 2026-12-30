@@ -33,6 +33,7 @@ final class TicketResource extends JsonResource
             'state'         => $this->state->value,
             'attributes'    => $this->attributes,
             'department_id' => $this->department_id,
+            'is_external'   => $this->isExternal(),
 
             'partner' => [
                 'id'   => $this->partner?->id,

@@ -16,7 +16,7 @@
                     {{ __('emails.ticket.description.subject_title', ['title' => $ticket->title]) }}
                 </x-emails::p>
 
-                @if(trim($ticketMessage->text))
+                @if(filled($ticketMessage->text))
                     <x-emails::p style="margin: 0;">
                         {!! nl2br(e($ticketMessage->text)) !!}
                     </x-emails::p>
