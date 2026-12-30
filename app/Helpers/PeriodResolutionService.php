@@ -59,6 +59,30 @@ final class PeriodResolutionService
         return [$yesterday];
     }
 
+    /**
+     * Проверяет произвольный период и возвращает его границы
+     *
+     */
+    public function resolveRange(
+        string $from,
+        string $to,
+        ?string $timezone = 'Europe/Moscow',
+    ): array {
+        foreach ([$from, $to] as $date) {
+            // Сравнение со строкой отсекает несуществующие даты вроде 2026-02-30
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+                || Carbon::parse($date, $timezone)->toDateString() !== $date) {
+                throw new InvalidArgumentException('Укажите обе даты в формате YYYY-MM-DD');
+            }
+        }
+
+        if ($from > $to) {
+            throw new InvalidArgumentException('Дата начала не может быть позже даты окончания.');
+        }
+
+        return [$from, $to];
+    }
+
     public function resolveMonthBounds(
         string $month,
         ?string $timezone = 'Europe/Moscow',

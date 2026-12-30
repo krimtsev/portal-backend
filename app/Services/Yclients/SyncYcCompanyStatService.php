@@ -15,23 +15,35 @@ final readonly class SyncYcCompanyStatService
         private YclientsApi $yclients
     ) {}
 
-    public function sync(int $companyId, string $startDate, ?string $endDate = null): void
+    /**
+     * Получить показатели компании за период без сохранения в базу
+     */
+    public function fetch(int $companyId, string $startDate, string $endDate): ?CompanyStatsResponse
     {
         $rawResponse = $this->yclients->analytics()->getCompanyStats(
             $companyId,
             new CompanyStatsFilters(
                 date_from: $startDate,
-                date_to: $endDate ?? $startDate
+                date_to: $endDate
             )
         );
 
         $companyStatsData = $rawResponse['data'] ?? [];
 
         if (empty($companyStatsData)) {
-            return;
+            return null;
         }
 
-        $dto = CompanyStatsResponse::from($companyStatsData);
+        return CompanyStatsResponse::from($companyStatsData);
+    }
+
+    public function sync(int $companyId, string $startDate, ?string $endDate = null): void
+    {
+        $dto = $this->fetch($companyId, $startDate, $endDate ?? $startDate);
+
+        if ($dto === null) {
+            return;
+        }
 
         YcCompanyStat::updateOrCreate(
             [
