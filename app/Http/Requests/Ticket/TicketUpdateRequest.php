@@ -29,7 +29,10 @@ final class TicketUpdateRequest extends FormRequest
                 'exists:departments,id',
             ],
             'partner_id' => [
-                'required',
+                // У заявки из внешнего сервиса филиала нет
+                $this->route('ticket')->isExternal()
+                    ? 'nullable'
+                    : 'required',
                 'integer',
                 'exists:partners,id',
             ],

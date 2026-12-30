@@ -4,7 +4,7 @@ use App\Http\Controllers;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('external/v1')
-    ->middleware('token.auth:external.access, maintenance')
+    ->middleware(['token.auth:external.access', 'maintenance'])
     ->group(function () {
         Route::post('login', [Controllers\Auth\ExternalAuthController::class, 'login']);
 
@@ -13,5 +13,7 @@ Route::prefix('external/v1')
             Route::get('session', [Controllers\Auth\ExternalAuthController::class, 'session']);
         });
 
-        Route::post('tickets', [Controllers\Tickets\TicketsController::class, 'createExternal']);
+        // Анонимные заявки на возврат
+        Route::post('tickets/refund', [Controllers\Tickets\TicketsExternalController::class, 'createRefund'])
+            ->middleware('throttle:30,1');
     });

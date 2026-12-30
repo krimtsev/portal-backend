@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Tickets;
 
 use App\Http\Controllers\Controller;
+use App\Models\Ticket\Ticket;
 use App\Models\Ticket\TicketFile;
 use App\Responses\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,10 +19,15 @@ final class TicketsFilesController extends Controller
     /**
      * Скачать файл тикета
      */
-    public function download(Request $request, string $ticket, string $fileName): \Illuminate\Http\JsonResponse|StreamedResponse
+    public function download(Request $request, Ticket $ticket, string $fileName): \Illuminate\Http\JsonResponse|StreamedResponse
     {
+        if (!$ticket->isVisibleFor($request->user())) {
+            return JsonResponse::Forbidden();
+        }
+
         $file = TicketFile::select('path', 'name', 'title', 'ext', 'type')
             ->where('name', $fileName)
+            ->whereHas('message', fn ($query) => $query->where('ticket_id', $ticket->id))
             ->first();
 
         if (!$file) {
